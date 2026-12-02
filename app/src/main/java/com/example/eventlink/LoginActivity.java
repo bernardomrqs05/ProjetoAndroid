@@ -24,7 +24,7 @@ public class LoginActivity extends AppCompatActivity {
     private static final int PASS_MIN = 4;
     private static final String PREFS_NAME = "EventLinkPrefs";
     private static final String KEY_IP_SERVIDOR = "IP_SERVIDOR";
-    private static final String IP_DEFAULT = "10.0.2.2";
+    private static final String IP_DEFAULT = "172.22.21.220";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -87,7 +87,6 @@ public class LoginActivity extends AppCompatActivity {
                         Toast.makeText(this, "O IP não pode estar vazio", Toast.LENGTH_SHORT).show();
                         return;
                     }
-
                     SharedPreferences.Editor editor = prefs.edit();
                     editor.putString(KEY_IP_SERVIDOR, novoIp);
                     editor.apply();
