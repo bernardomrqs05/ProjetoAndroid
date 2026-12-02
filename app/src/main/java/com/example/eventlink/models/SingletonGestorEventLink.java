@@ -8,7 +8,7 @@ public class SingletonGestorEventLink {
 
     private static SingletonGestorEventLink instance = null;
     private ArrayList<Local> locais;
-    private String ipServidor = "10.0.2.2";
+    private String ipServidor = "172.22.21.220";
 
     public static synchronized SingletonGestorEventLink getInstance() {
         if (instance == null) {

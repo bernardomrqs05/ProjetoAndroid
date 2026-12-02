@@ -1,8 +1,10 @@
 package com.example.eventlink;
 
+import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.os.Bundle;
+import android.view.View;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
@@ -40,29 +42,8 @@ public class DetalhesLocalActivity extends AppCompatActivity {
             return insets;
         });
 
-        configurarToolbar();
         carregarDadosLocal();
         carregarServicosExtra();
-
-        binding.btnReservar.setOnClickListener(v -> {
-            if (local != null) {
-                Toast.makeText(this, "A iniciar reserva para: " + local.getNome(), Toast.LENGTH_SHORT).show();
-                // Próximo passo: abrir CriarEventoActivity passando local.getId()
-            }
-        });
-    }
-
-    private void configurarToolbar() {
-        setSupportActionBar(binding.toolbarDetalhes);
-        if (getSupportActionBar() != null) {
-            getSupportActionBar().setDisplayHomeAsUpEnabled(true);
-            getSupportActionBar().setTitle("EventLink");
-        }
-        if (binding.toolbarDetalhes.getNavigationIcon() != null) {
-            binding.toolbarDetalhes.getNavigationIcon().setTint(
-                    ContextCompat.getColor(this, android.R.color.white));
-        }
-        binding.toolbarDetalhes.setNavigationOnClickListener(v -> finish());
     }
 
     private void carregarDadosLocal() {
@@ -98,5 +79,11 @@ public class DetalhesLocalActivity extends AppCompatActivity {
             chip.setChipCornerRadius(50f);
             binding.cgServicosExtra.addView(chip);
         }
+    }
+
+    public void onClickReservar(View view) {
+        Intent intent = new Intent(this, ReservaActivity.class);
+        startActivity(intent);
+        Toast.makeText(this, "A iniciar reserva para: " + local.getNome(), Toast.LENGTH_SHORT).show();
     }
 }

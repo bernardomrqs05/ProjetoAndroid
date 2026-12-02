@@ -39,7 +39,16 @@
             android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".DetalhesLocalActivity"
+            android:theme="@style/Theme.EventLink.WithActionBar"
             android:exported="false"
+            android:parentActivityName=".MenuMainActivity"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".ReservaActivity"
+            android:theme="@style/Theme.EventLink.WithActionBar"
+            android:exported="false"
+            android:parentActivityName=".DetalhesLocalActivity"
             android:windowSoftInputMode="adjustResize" />
     </application>
+
 </manifest>

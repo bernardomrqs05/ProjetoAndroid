@@ -10,17 +10,6 @@
     android:orientation="vertical"
     tools:context=".DetalhesLocalActivity">
 
-    <com.google.android.material.appbar.MaterialToolbar
-        android:id="@+id/toolbarDetalhes"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="@color/color_eventlink"
-        android:minHeight="?attr/actionBarSize"
-        android:theme="?attr/actionBarTheme"
-        app:navigationIconTint="@color/white"
-        app:title="EventLink"
-        app:titleTextColor="@color/white" />
-
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="match_parent"
@@ -162,6 +151,7 @@
                 android:text="@string/reservar_detalhes"
                 android:textAllCaps="false"
                 android:textColor="@color/white"
+                android:onClick="onClickReservar"
                 android:textSize="16sp"
                 app:backgroundTint="@color/color_eventlink"
                 app:cornerRadius="24dp" />
