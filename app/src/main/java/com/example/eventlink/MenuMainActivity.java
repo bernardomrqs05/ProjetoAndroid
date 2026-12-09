@@ -18,6 +18,7 @@ import androidx.fragment.app.Fragment;
 import com.example.eventlink.databinding.ActivityMenuMainBinding;
 import com.example.eventlink.databinding.NavHeaderMainBinding;
 import com.example.eventlink.fragments.ListaLocaisFragment;
+import com.example.eventlink.fragments.ListaReservasFragment;
 import com.google.android.material.navigation.NavigationView;
 
 public class MenuMainActivity extends AppCompatActivity {
@@ -58,7 +59,7 @@ public class MenuMainActivity extends AppCompatActivity {
                     carregarFragmento(new ListaLocaisFragment());
                 } else if (id == R.id.navPedidos) {
                     binding.toolbar.setTitle(menuItem.getTitle());
-                    // Próximo passo: carregarFragmento(new ListaPedidosFragment());
+                    carregarFragmento(new ListaReservasFragment());
                 } else if (id == R.id.navFaq) {
                     enviaremail();
                     binding.toolbar.setTitle(menuItem.getTitle());

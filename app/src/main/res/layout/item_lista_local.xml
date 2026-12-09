@@ -56,43 +56,103 @@
                     android:maxLines="2"
                     android:text="Descrição do espaço muito grande que ocupa praticamente duas linhas no telemovel"
                     android:textColor="@color/black"
-                    android:textSize="13sp" />
+                    android:textSize="15sp" />
 
-                <TextView
-                    android:id="@+id/tvAvaliacaoLocal"
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="14dp"
-                    android:text="Avaliação (4.8)"
-                    android:textColor="@color/black"
-                    android:textSize="13sp" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
-                <TextView
-                    android:id="@+id/tvCidadeLocal"
+                    <ImageView
+                        android:layout_width="19dp"
+                        android:layout_height="19dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_star" />
+
+                    <TextView
+                        android:id="@+id/tvAvaliacaoLocal"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:text="Avaliação (4.8)"
+                        android:textColor="@color/black"
+                        android:textSize="15sp" />
+                </LinearLayout>
+
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Localização"
-                    android:textColor="@color/black"
-                    android:textSize="13sp" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
-                <TextView
-                    android:id="@+id/tvCapacidadeLocal"
+                    <ImageView
+                        android:layout_width="19dp"
+                        android:layout_height="19dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_pin" />
+
+                    <TextView
+                        android:id="@+id/tvCidadeLocal"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:text="Localização"
+                        android:textColor="@color/black"
+                        android:textSize="15sp" />
+                </LinearLayout>
+
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Capacidade máxima"
-                    android:textColor="@color/black"
-                    android:textSize="13sp" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
-                <TextView
-                    android:id="@+id/tvPrecoLocal"
+                    <ImageView
+                        android:layout_width="19dp"
+                        android:layout_height="19dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_people" />
+
+                    <TextView
+                        android:id="@+id/tvCapacidadeLocal"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:text="Capacidade máxima"
+                        android:textColor="@color/black"
+                        android:textSize="15sp" />
+                </LinearLayout>
+
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Preço Base"
-                    android:textColor="@color/black"
-                    android:textSize="13sp" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:layout_width="19dp"
+                        android:layout_height="19dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_price_tag" />
+
+                    <TextView
+                        android:id="@+id/tvPrecoLocal"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:text="Preço Base"
+                        android:textColor="@color/black"
+                        android:textSize="15sp" />
+                </LinearLayout>
 
             </LinearLayout>
         </LinearLayout>
