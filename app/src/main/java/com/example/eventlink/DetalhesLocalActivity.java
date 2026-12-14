@@ -9,11 +9,12 @@ import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import com.bumptech.glide.Glide;
+import com.bumptech.glide.load.engine.DiskCacheStrategy;
 import com.example.eventlink.databinding.ActivityDetalhesLocalBinding;
 import com.example.eventlink.models.Local;
 import com.example.eventlink.models.SingletonGestorEventLink;
@@ -48,7 +49,7 @@ public class DetalhesLocalActivity extends AppCompatActivity {
 
     private void carregarDadosLocal() {
         int idLocal = getIntent().getIntExtra(EXTRA_ID_LOCAL, -1);
-        local = SingletonGestorEventLink.getInstance().getLocal(idLocal);
+        local = SingletonGestorEventLink.getInstance(this).getLocal(idLocal);
 
         if (local == null) {
             Toast.makeText(this, "Erro ao carregar o espaço", Toast.LENGTH_SHORT).show();
@@ -56,18 +57,38 @@ public class DetalhesLocalActivity extends AppCompatActivity {
             return;
         }
 
-        binding.ivDetalheCapa.setImageResource(local.getImagemResId());
+        Glide.with(this)
+                .load(local.getFotoCapaUrl())
+                .placeholder(R.drawable.eventlink)
+                .error(R.drawable.eventlink)
+                .diskCacheStrategy(DiskCacheStrategy.ALL)
+                .into(binding.ivDetalheCapa);
+
         binding.tvDetalheNome.setText(local.getNome());
-        binding.tvDetalheLocalizacao.setText(local.getCidade() + " - " + local.getMorada() + " (" + local.getCodigoPostal() + ")");
-        binding.tvDetalheAvaliacao.setText(String.format(Locale.getDefault(), "Avaliação (%.1f)", local.getAvaliacao()));
+
+        String cp = (local.getCodigoPostal() != null && !local.getCodigoPostal().isEmpty())
+                ? " (" + local.getCodigoPostal() + ")" : "";
+        binding.tvDetalheLocalizacao.setText(local.getCidade() + " - " + local.getMorada() + cp);
+
+        binding.tvDetalheAvaliacao.setText(local.getAtivo() == 1 ? "Disponível" : "Indisponível");
         binding.tvDetalheCapacidade.setText("Capacidade máxima: " + local.getCapacidadeTotal());
-        binding.tvDetalhePrecoDia.setText(String.format(Locale.getDefault(), "Desde %.0f€ / Dia +", local.getPrecoAluguerBase()));
-        binding.tvDetalhePrecoPessoa.setText("25€ / Pessoa");
-        binding.tvDetalheDescricao.setText(local.getDescricao());
+
+        if (local.getPrecoAluguerBase() > 0) {
+            binding.tvDetalhePrecoDia.setText(String.format(Locale.getDefault(), "Desde %.2f€ / Dia +", local.getPrecoAluguerBase()));
+        } else {
+            binding.tvDetalhePrecoDia.setText("Preço base: Sob consulta");
+        }
+        binding.tvDetalhePrecoPessoa.setText("Valor por pessoa conforme tipo de evento");
+
+        binding.tvDetalheDescricao.setText(
+                (local.getDescricao() != null && !local.getDescricao().isEmpty())
+                        ? local.getDescricao()
+                        : "Sem descrição disponível."
+        );
     }
 
     private void carregarServicosExtra() {
-        ArrayList<String> extras = SingletonGestorEventLink.getInstance().getServicosExtraFicticios();
+        ArrayList<String> extras = SingletonGestorEventLink.getInstance(this).getServicosExtraFicticios();
         binding.cgServicosExtra.removeAllViews();
 
         for (String extra : extras) {
@@ -83,6 +104,7 @@ public class DetalhesLocalActivity extends AppCompatActivity {
 
     public void onClickReservar(View view) {
         Intent intent = new Intent(this, ReservaActivity.class);
+        intent.putExtra(EXTRA_ID_LOCAL, local.getId());
         startActivity(intent);
         Toast.makeText(this, "A iniciar reserva para: " + local.getNome(), Toast.LENGTH_SHORT).show();
     }

@@ -1,9 +1,11 @@
 package com.example.eventlink;
 
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.view.MenuItem;
 import android.view.View;
+import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.ActionBarDrawerToggle;
@@ -19,9 +21,11 @@ import com.example.eventlink.databinding.ActivityMenuMainBinding;
 import com.example.eventlink.databinding.NavHeaderMainBinding;
 import com.example.eventlink.fragments.ListaLocaisFragment;
 import com.example.eventlink.fragments.ListaReservasFragment;
+import com.example.eventlink.listeners.LogoutListener;
+import com.example.eventlink.models.SingletonGestorEventLink;
 import com.google.android.material.navigation.NavigationView;
 
-public class MenuMainActivity extends AppCompatActivity {
+public class MenuMainActivity extends AppCompatActivity implements LogoutListener {
 
     private ActivityMenuMainBinding binding;
     private String email;
@@ -40,14 +44,16 @@ public class MenuMainActivity extends AppCompatActivity {
             return insets;
         });
 
+        SingletonGestorEventLink.getInstance(this).setLogoutListener(this);
+
         carregarToolbar();
         atualizarEmailCabecalho();
         carregarFragmentoInicial();
 
         binding.btnTerminarSessao.setOnClickListener(v -> {
-            Intent intent = new Intent(MenuMainActivity.this, LoginActivity.class);
-            startActivity(intent);
-            finish();
+            SharedPreferences prefs = getSharedPreferences(LoginActivity.PREFS_NAME, MODE_PRIVATE);
+            String token = prefs.getString(LoginActivity.KEY_TOKEN, "");
+            SingletonGestorEventLink.getInstance(this).logoutAPI(token, this);
         });
 
         binding.navigationView.setNavigationItemSelectedListener(new NavigationView.OnNavigationItemSelectedListener() {
@@ -75,6 +81,24 @@ public class MenuMainActivity extends AppCompatActivity {
         });
     }
 
+    @Override
+    public void onLogoutSuccess() {
+        SharedPreferences prefs = getSharedPreferences(LoginActivity.PREFS_NAME, MODE_PRIVATE);
+        SharedPreferences.Editor editor = prefs.edit();
+        editor.remove(LoginActivity.KEY_TOKEN);
+        editor.remove(LoginActivity.KEY_EMAIL);
+        editor.remove(LoginActivity.KEY_NOME);
+        editor.remove(LoginActivity.KEY_USER_ID);
+        editor.apply();
+
+        Toast.makeText(this, "Sessão terminada", Toast.LENGTH_SHORT).show();
+
+        Intent intent = new Intent(MenuMainActivity.this, LoginActivity.class);
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        startActivity(intent);
+        finish();
+    }
+
     private void carregarFragmentoInicial() {
         carregarFragmento(new ListaLocaisFragment());
         binding.navigationView.setCheckedItem(R.id.navEspacos);
@@ -89,13 +113,14 @@ public class MenuMainActivity extends AppCompatActivity {
 
     private void atualizarEmailCabecalho() {
         email = getIntent().getStringExtra("Email");
-        View headerView;
-        if (email != null) {
-            if (binding.navigationView.getHeaderCount() > 0) {
-                headerView = binding.navigationView.getHeaderView(0);
-                NavHeaderMainBinding headerBinding = NavHeaderMainBinding.bind(headerView);
-                headerBinding.tvEmail.setText(email);
-            }
+        if (email == null) {
+            SharedPreferences prefs = getSharedPreferences(LoginActivity.PREFS_NAME, MODE_PRIVATE);
+            email = prefs.getString(LoginActivity.KEY_EMAIL, "");
+        }
+        if (email != null && !email.isEmpty() && binding.navigationView.getHeaderCount() > 0) {
+            View headerView = binding.navigationView.getHeaderView(0);
+            NavHeaderMainBinding headerBinding = NavHeaderMainBinding.bind(headerView);
+            headerBinding.tvEmail.setText(email);
         }
     }
 

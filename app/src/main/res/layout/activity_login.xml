@@ -50,8 +50,7 @@
             android:layout_height="wrap_content"
             android:ems="10"
             android:inputType="textEmailAddress"
-            android:minHeight="48dp"
-            android:text="teste@teste.pt" />
+            android:minHeight="48dp"/>
 
         <TextView
             android:id="@+id/tv_password"
@@ -67,8 +66,7 @@
             android:layout_height="wrap_content"
             android:ems="10"
             android:inputType="textPassword"
-            android:minHeight="48dp"
-            android:text="1233535123511" />
+            android:minHeight="48dp"/>
 
         <LinearLayout
             android:layout_width="match_parent"

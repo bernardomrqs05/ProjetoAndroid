@@ -6,6 +6,9 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.BaseAdapter;
 
+import com.bumptech.glide.Glide;
+import com.bumptech.glide.load.engine.DiskCacheStrategy;
+import com.example.eventlink.R;
 import com.example.eventlink.databinding.ItemListaLocalBinding;
 import com.example.eventlink.models.Local;
 
@@ -53,11 +56,30 @@ public class ListaLocaisAdapter extends BaseAdapter {
         }
 
         Local local = locais.get(position);
-        binding.ivCapaLocal.setImageResource(local.getImagemResId());
+
+        Glide.with(context)
+                .load(local.getFotoCapaUrl())
+                .placeholder(R.drawable.eventlink)
+                .error(R.drawable.eventlink)
+                .diskCacheStrategy(DiskCacheStrategy.ALL)
+                .into(binding.ivCapaLocal);
+
         binding.tvNomeLocal.setText(local.getNome());
+        if (local.getDescricao() != null && !local.getDescricao().trim().isEmpty()) {
+            binding.tvDescricaoLocal.setText(local.getDescricao());
+            binding.tvDescricaoLocal.setVisibility(View.VISIBLE);
+        } else {
+            binding.tvDescricaoLocal.setVisibility(View.GONE);
+        }
+
         binding.tvCidadeLocal.setText(local.getCidade() + " • " + local.getMorada());
         binding.tvCapacidadeLocal.setText("Até " + local.getCapacidadeTotal() + " pessoas");
-        binding.tvPrecoLocal.setText(String.format(Locale.getDefault(), "%.2f €", local.getPrecoAluguerBase()));
+
+        if (local.getPrecoAluguerBase() > 0) {
+            binding.tvPrecoLocal.setText(String.format(Locale.getDefault(), "%.2f €", local.getPrecoAluguerBase()));
+        } else {
+            binding.tvPrecoLocal.setText("Sob consulta");
+        }
 
         return convertView;
     }

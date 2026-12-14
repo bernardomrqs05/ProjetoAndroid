@@ -54,7 +54,7 @@
                     android:layout_marginTop="4dp"
                     android:ellipsize="end"
                     android:maxLines="2"
-                    android:text="Descrição do espaço muito grande que ocupa praticamente duas linhas no telemovel"
+                    android:text=""
                     android:textColor="@color/black"
                     android:textSize="15sp" />
 
