@@ -121,5 +121,18 @@
             android:textSize="14sp"
             app:iconTint="@color/color_eventlink" />
 
+        <TextView
+            android:id="@+id/tvModoOffline"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:clickable="true"
+            android:focusable="true"
+            android:onClick="onClickModoOffline"
+            android:padding="8dp"
+            android:text="@string/modo_offline"
+            android:textColor="#666666"
+            android:textStyle="bold" />
+
     </LinearLayout>
 </ScrollView>

@@ -44,6 +44,19 @@ public class LoginActivity extends AppCompatActivity implements LoginListener {
         SingletonGestorEventLink.getInstance(this).setIpServidor(ipGuardado);
         SingletonGestorEventLink.getInstance(this).setLoginListener(this);
     }
+    public void onClickModoOffline(View view) {
+        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        SharedPreferences.Editor editor = prefs.edit();
+        editor.putString(KEY_TOKEN, "offline_token");
+        editor.putString(KEY_EMAIL, "offline@eventlink.pt");
+        editor.putString(KEY_NOME, "Utilizador Offline");
+        editor.putInt(KEY_USER_ID, 0);
+        editor.apply();
+        Intent intent = new Intent(LoginActivity.this, MenuMainActivity.class);
+        intent.putExtra("Email", "offline@eventlink.pt");
+        startActivity(intent);
+        finish();
+    }
 
     public void onClickLogin(View view) {
         String email = binding.etEmail.getText().toString().trim();

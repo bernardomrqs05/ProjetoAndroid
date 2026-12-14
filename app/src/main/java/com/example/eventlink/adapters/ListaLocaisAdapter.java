@@ -80,7 +80,6 @@ public class ListaLocaisAdapter extends BaseAdapter {
         } else {
             binding.tvPrecoLocal.setText("Sob consulta");
         }
-
         return convertView;
     }
 }

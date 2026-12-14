@@ -167,8 +167,8 @@ public class SingletonGestorEventLink {
     // --- Locais API ---
 
     public void getAllLocaisAPI(final Context context, final String token) {
-        if (!EventLinkJsonParser.isConnectionInternet(context)) {
-            Toast.makeText(context, "Sem ligação à internet. A carregar dados locais...", Toast.LENGTH_SHORT).show();
+        if ("offline_token".equals(token) || !EventLinkJsonParser.isConnectionInternet(context)) {
+            Toast.makeText(context, "Modo Offline", Toast.LENGTH_SHORT).show();
             if (locaisListener != null) {
                 locaisListener.onRefreshListaLocais(getLocaisBD());
             }
@@ -222,7 +222,7 @@ public class SingletonGestorEventLink {
     }
 
     public void logoutAPI(final String token, final Context context) {
-        if (!EventLinkJsonParser.isConnectionInternet(context) || token == null || token.isEmpty()) {
+        if ("offline_token".equals(token) || !EventLinkJsonParser.isConnectionInternet(context) || token == null || token.isEmpty()) {
             if (logoutListener != null) {
                 logoutListener.onLogoutSuccess();
             }
