@@ -5,6 +5,7 @@ import android.net.ConnectivityManager;
 import android.net.NetworkInfo;
 
 import com.example.eventlink.models.Local;
+import com.example.eventlink.models.TipoEvento;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -30,6 +31,7 @@ public class EventLinkJsonParser {
         return locais;
     }
 
+    //Locais
     public static Local parserJsonLocal(JSONObject response) {
         try {
             int id = response.getInt("id");
@@ -64,6 +66,7 @@ public class EventLinkJsonParser {
         }
         return false;
     }
+
     // Login
     public static String[] parserJsonLogin(String response) {
         try {
@@ -79,5 +82,32 @@ public class EventLinkJsonParser {
             e.printStackTrace();
         }
         return null;
+    }
+
+    //Tipo Evento
+    public static ArrayList<TipoEvento> parserJsonTiposEvento(JSONArray response) {
+        ArrayList<TipoEvento> lista = new ArrayList<>();
+        try {
+            for (int i = 0; i < response.length(); i++) {
+                JSONObject obj = response.getJSONObject(i);
+                int id = obj.getInt("id");
+                String nome = obj.optString("nome", "Sem nome");
+                String descricao = obj.isNull("descricao") ? "" : obj.optString("descricao", "");
+
+                double precoBasePessoa = 0.0;
+                if (!obj.isNull("preco_base_pessoa")) {
+                    precoBasePessoa = Double.parseDouble(obj.optString("preco_base_pessoa", "0.0"));
+                }
+
+                int ativo = obj.optInt("ativo", 1);
+
+                if (ativo == 1) {
+                    lista.add(new TipoEvento(id, nome, descricao, precoBasePessoa, ativo));
+                }
+            }
+        } catch (JSONException | NumberFormatException e) {
+            e.printStackTrace();
+        }
+        return lista;
     }
 }

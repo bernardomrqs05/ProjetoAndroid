@@ -1,5 +1,6 @@
 package com.example.eventlink;
 
+import android.annotation.SuppressLint;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
@@ -47,6 +48,7 @@ public class DetalhesLocalActivity extends AppCompatActivity {
         carregarServicosExtra();
     }
 
+    @SuppressLint("SetTextI18n")
     private void carregarDadosLocal() {
         int idLocal = getIntent().getIntExtra(EXTRA_ID_LOCAL, -1);
         local = SingletonGestorEventLink.getInstance(this).getLocal(idLocal);
@@ -105,6 +107,8 @@ public class DetalhesLocalActivity extends AppCompatActivity {
     public void onClickReservar(View view) {
         Intent intent = new Intent(this, ReservaActivity.class);
         intent.putExtra(EXTRA_ID_LOCAL, local.getId());
+        intent.putExtra("LOCAL_NOME", local.getNome());
+        intent.putExtra("LOCAL_PRECO", local.getPrecoAluguerBase());
         startActivity(intent);
     }
 }

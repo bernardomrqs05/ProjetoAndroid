@@ -12,6 +12,7 @@ import com.android.volley.toolbox.Volley;
 import com.example.eventlink.listeners.LocaisListener;
 import com.example.eventlink.listeners.LoginListener;
 import com.example.eventlink.listeners.LogoutListener;
+import com.example.eventlink.listeners.TiposEventoListener;
 import com.example.eventlink.utils.EventLinkJsonParser;
 
 import java.util.ArrayList;
@@ -27,7 +28,7 @@ public class SingletonGestorEventLink {
     private final LocalBDHelper localBD;
     private LocaisListener locaisListener;
     private LoginListener loginListener;
-
+    private TiposEventoListener tiposEventoListener;
     private LogoutListener logoutListener;
     private String ipServidor = "10.0.2.2";
 
@@ -212,6 +213,7 @@ public class SingletonGestorEventLink {
         extras.add("Decoração Temática");
         return extras;
     }
+
     // Logout
     public void setLogoutListener(LogoutListener logoutListener) {
         this.logoutListener = logoutListener;
@@ -241,6 +243,51 @@ public class SingletonGestorEventLink {
                     if (logoutListener != null) {
                         logoutListener.onLogoutSuccess();
                     }
+                }
+        );
+
+        req.setRetryPolicy(new DefaultRetryPolicy(
+                10000,
+                DefaultRetryPolicy.DEFAULT_MAX_RETRIES,
+                DefaultRetryPolicy.DEFAULT_BACKOFF_MULT
+        ));
+
+        volleyQueue.add(req);
+    }
+
+    //Tipo Evento API
+    public void setTiposEventoListener(TiposEventoListener tiposEventoListener) {
+        this.tiposEventoListener = tiposEventoListener;
+    }
+
+    private String getUrlApiTiposEvento(String token) {
+        return getBaseUrlApi() + "tipo-evento?access-token=" + token;
+    }
+
+    public void getAllTiposEventoAPI(final Context context, final String token) {
+        if (!EventLinkJsonParser.isConnectionInternet(context)) {
+            Toast.makeText(context, "Sem ligação à internet", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        JsonArrayRequest req = new JsonArrayRequest(
+                Request.Method.GET,
+                getUrlApiTiposEvento(token),
+                null,
+                response -> {
+                    ArrayList<TipoEvento> tipos = EventLinkJsonParser.parserJsonTiposEvento(response);
+                    if (tiposEventoListener != null) {
+                        tiposEventoListener.onRefreshListaTiposEvento(tipos);
+                    }
+                },
+                error -> {
+                    android.util.Log.e("API_TIPO_EVENTO", "URL: " + getUrlApiTiposEvento(token));
+                    if (error.networkResponse != null) {
+                        android.util.Log.e("API_TIPO_EVENTO", "Status: " + error.networkResponse.statusCode);
+                        android.util.Log.e("API_TIPO_EVENTO", "Body: " + new String(error.networkResponse.data));
+                    } else {
+                        android.util.Log.e("API_TIPO_EVENTO", "Erro: " + error.toString());
+                    }
+                    Toast.makeText(context, "Erro ao obter tipos de evento da API", Toast.LENGTH_SHORT).show();
                 }
         );
 
