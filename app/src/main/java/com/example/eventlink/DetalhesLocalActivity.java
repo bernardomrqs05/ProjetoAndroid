@@ -106,6 +106,5 @@ public class DetalhesLocalActivity extends AppCompatActivity {
         Intent intent = new Intent(this, ReservaActivity.class);
         intent.putExtra(EXTRA_ID_LOCAL, local.getId());
         startActivity(intent);
-        Toast.makeText(this, "A iniciar reserva para: " + local.getNome(), Toast.LENGTH_SHORT).show();
     }
 }
