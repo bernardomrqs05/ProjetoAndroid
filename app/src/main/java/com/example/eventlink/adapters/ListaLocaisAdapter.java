@@ -13,6 +13,7 @@ import com.example.eventlink.databinding.ItemListaLocalBinding;
 import com.example.eventlink.models.Local;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Locale;
 
 public class ListaLocaisAdapter extends BaseAdapter {
@@ -23,7 +24,23 @@ public class ListaLocaisAdapter extends BaseAdapter {
 
     public ListaLocaisAdapter(Context context, ArrayList<Local> locais) {
         this.context = context;
-        this.locais = locais;
+        this.locais = filtrarLocaisSugeridos(locais);
+    }
+
+    private ArrayList<Local> filtrarLocaisSugeridos(ArrayList<Local> listaOriginal) {
+        ArrayList<Local> disponiveis = new ArrayList<>();
+        if (listaOriginal != null) {
+            for (Local local : listaOriginal) {
+                if (local.getAtivo() == 1) {
+                    disponiveis.add(local);
+                }
+            }
+        }
+        Collections.shuffle(disponiveis);
+        if (disponiveis.size() > 4) {
+            return new ArrayList<>(disponiveis.subList(0, 4));
+        }
+        return disponiveis;
     }
 
     @Override
