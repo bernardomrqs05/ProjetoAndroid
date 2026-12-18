@@ -42,10 +42,12 @@ public class ListaLocaisFragment extends Fragment implements LocaisListener {
         SingletonGestorEventLink.getInstance(requireContext()).getAllLocaisAPI(requireContext(), token);
 
         binding.lvLocais.setOnItemClickListener((parent, view, position, id) -> {
-            Local localSelecionado = locais.get(position);
-            Intent intent = new Intent(getContext(), DetalhesLocalActivity.class);
-            intent.putExtra(DetalhesLocalActivity.EXTRA_ID_LOCAL, localSelecionado.getId());
-            startActivity(intent);
+            Local localSelecionado = (Local) parent.getItemAtPosition(position);
+            if (localSelecionado != null) {
+                Intent intent = new Intent(getContext(), DetalhesLocalActivity.class);
+                intent.putExtra(DetalhesLocalActivity.EXTRA_ID_LOCAL, localSelecionado.getId());
+                startActivity(intent);
+            }
         });
 
         return binding.getRoot();

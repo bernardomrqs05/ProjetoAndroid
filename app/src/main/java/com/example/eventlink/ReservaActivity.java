@@ -3,8 +3,11 @@ package com.example.eventlink;
 import android.annotation.SuppressLint;
 import android.app.DatePickerDialog;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
 import android.os.Bundle;
 import android.text.Editable;
+import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.view.MenuItem;
 import android.view.View;
@@ -16,27 +19,34 @@ import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.example.eventlink.databinding.ActivityReservaBinding;
+import com.example.eventlink.listeners.ProdutosListener;
 import com.example.eventlink.listeners.TiposEventoListener;
 import com.example.eventlink.models.Local;
+import com.example.eventlink.models.Produto;
 import com.example.eventlink.models.SingletonGestorEventLink;
 import com.example.eventlink.models.TipoEvento;
 
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 
-public class ReservaActivity extends AppCompatActivity implements TiposEventoListener {
+public class ReservaActivity extends AppCompatActivity implements TiposEventoListener, ProdutosListener {
 
     private ActivityReservaBinding binding;
     private int localId = -1;
     private String nomeLocal = "";
     private double precoBase = 0.0;
     private int capacidadeMaxima = 0;
+    private final Map<Integer, Produto> produtosPorBotao = new HashMap<>();
+    private final Map<RadioGroup, Integer> selecionadoPorGrupo = new HashMap<>();
 
     @SuppressLint("SetTextI18n")
     @Override
@@ -84,11 +94,20 @@ public class ReservaActivity extends AppCompatActivity implements TiposEventoLis
         if (nomeLocal != null && !nomeLocal.isEmpty()) {
             binding.tvTituloEspaco.setText("Reservar " + nomeLocal);
         }
+
+        binding.rgCatering.removeAllViews();
+        binding.rgFotografia.removeAllViews();
+        binding.rgAnimacao.removeAllViews();
+
         SharedPreferences prefs = getSharedPreferences(LoginActivity.PREFS_NAME, MODE_PRIVATE);
         String token = prefs.getString(LoginActivity.KEY_TOKEN, "");
 
         SingletonGestorEventLink.getInstance(this).setTiposEventoListener(this);
         SingletonGestorEventLink.getInstance(this).getAllTiposEventoAPI(this, token);
+
+        SingletonGestorEventLink.getInstance(this).setProdutosListener(this);
+        SingletonGestorEventLink.getInstance(this).getAllProdutosAPI(this, token);
+
         binding.spTipoEvento.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
@@ -153,9 +172,6 @@ public class ReservaActivity extends AppCompatActivity implements TiposEventoLis
                 }
             }
         });
-        configurarRadioGroupDesmarcavel(binding.rgCatering);
-        configurarRadioGroupDesmarcavel(binding.rgFotografia);
-        configurarRadioGroupDesmarcavel(binding.rgAnimacao);
 
         binding.btnReservar.setOnClickListener(v -> validarESubmeterReserva());
         atualizarOrcamento();
@@ -176,6 +192,88 @@ public class ReservaActivity extends AppCompatActivity implements TiposEventoLis
         binding.spTipoEvento.setAdapter(adapter);
     }
 
+    @Override
+    public void onRefreshListaProdutos(ArrayList<Produto> listaProdutos) {
+        produtosPorBotao.clear();
+        preencherGrupo(binding.rgCatering, listaProdutos, "catering");
+        preencherGrupo(binding.rgFotografia, listaProdutos, "fotografia");
+        preencherGrupo(binding.rgAnimacao, listaProdutos, "animacao");
+        atualizarOrcamento();
+    }
+
+    private void preencherGrupo(RadioGroup grupo, ArrayList<Produto> produtos, String categoriaAlvo) {
+        grupo.removeAllViews();
+        grupo.clearCheck();
+        selecionadoPorGrupo.put(grupo, -1);
+
+        int paddingHorizontal = (int) (8 * getResources().getDisplayMetrics().density);
+        int paddingVertical = (int) (6 * getResources().getDisplayMetrics().density);
+        ColorStateList tint = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.color_eventlink));
+
+        for (Produto p : produtos) {
+            if (p.getAtivo() == 1 && p.getCategoria() != null && p.getCategoria().equalsIgnoreCase(categoriaAlvo)) {
+                RadioButton rb = new RadioButton(this);
+                int id = View.generateViewId();
+                rb.setId(id);
+                rb.setText(formatarTextoProduto(p));
+                rb.setTextColor(Color.BLACK);
+                rb.setTextSize(14);
+                rb.setButtonTintList(tint);
+                rb.setPadding(paddingHorizontal, paddingVertical, 0, paddingVertical);
+                rb.setLayoutParams(new RadioGroup.LayoutParams(
+                        RadioGroup.LayoutParams.MATCH_PARENT,
+                        RadioGroup.LayoutParams.WRAP_CONTENT
+                ));
+
+                produtosPorBotao.put(id, p);
+
+                rb.setOnClickListener(v -> {
+                    Integer idAnterior = selecionadoPorGrupo.get(grupo);
+                    if (idAnterior != null && idAnterior == id) {
+                        grupo.clearCheck();
+                        selecionadoPorGrupo.put(grupo, -1);
+                    } else {
+                        selecionadoPorGrupo.put(grupo, id);
+                    }
+                    atualizarOrcamento();
+                });
+
+                grupo.addView(rb);
+            }
+        }
+    }
+
+    private String formatarTextoProduto(Produto p) {
+        String sufixo = "";
+        if ("por_pessoa".equalsIgnoreCase(p.getTipoCobranca())) {
+            sufixo = " / pessoa";
+        } else if ("por_hora".equalsIgnoreCase(p.getTipoCobranca())) {
+            sufixo = " / hora";
+        } else if ("por_unidade".equalsIgnoreCase(p.getTipoCobranca())) {
+            sufixo = " / unidade";
+        }
+        return String.format(Locale.getDefault(), "%s (+%.2f €%s)", p.getNome(), p.getPreco(), sufixo);
+    }
+
+    private Produto getProdutoSelecionado(RadioGroup grupo) {
+        int checkedId = grupo.getCheckedRadioButtonId();
+        if (checkedId == -1) {
+            return null;
+        }
+        return produtosPorBotao.get(checkedId);
+    }
+
+    private double calcularCustoGrupo(RadioGroup grupo, int convidados) {
+        Produto p = getProdutoSelecionado(grupo);
+        if (p == null) {
+            return 0.0;
+        }
+        if ("por_pessoa".equalsIgnoreCase(p.getTipoCobranca())) {
+            return p.getPreco() * convidados;
+        }
+        return p.getPreco();
+    }
+
     @SuppressLint("SetTextI18n")
     private void atualizarOrcamento() {
         int convidados = getNumeroConvidadosAtual();
@@ -186,7 +284,11 @@ public class ReservaActivity extends AppCompatActivity implements TiposEventoLis
             precoPorPessoa = tipo.getPrecoBasePessoa();
         }
 
-        double total = precoBase + (precoPorPessoa * convidados);
+        double totalServicos = calcularCustoGrupo(binding.rgCatering, convidados)
+                + calcularCustoGrupo(binding.rgFotografia, convidados)
+                + calcularCustoGrupo(binding.rgAnimacao, convidados);
+
+        double total = precoBase + (precoPorPessoa * convidados) + totalServicos;
 
         if (total > 0) {
             binding.tvOrcamento.setText(String.format(Locale.getDefault(), "Orçamento: %.2f €", total));
@@ -226,26 +328,6 @@ public class ReservaActivity extends AppCompatActivity implements TiposEventoLis
         }
     }
 
-    private void configurarRadioGroupDesmarcavel(RadioGroup radioGroup) {
-        for (int i = 0; i < radioGroup.getChildCount(); i++) {
-            View child = radioGroup.getChildAt(i);
-            if (child instanceof RadioButton) {
-                RadioButton rb = (RadioButton) child;
-                rb.setOnClickListener(v -> {
-                    if (rb.getTag() != null && (boolean) rb.getTag()) {
-                        radioGroup.clearCheck();
-                        rb.setTag(false);
-                    } else {
-                        for (int j = 0; j < radioGroup.getChildCount(); j++) {
-                            radioGroup.getChildAt(j).setTag(false);
-                        }
-                        rb.setTag(true);
-                    }
-                });
-            }
-        }
-    }
-
     private void validarESubmeterReserva() {
         String diaEvento = binding.etDiaEvento.getText().toString().trim();
         int convidados = getNumeroConvidadosAtual();
@@ -274,7 +356,23 @@ public class ReservaActivity extends AppCompatActivity implements TiposEventoLis
         }
 
         TipoEvento tipoSelecionado = (TipoEvento) binding.spTipoEvento.getSelectedItem();
-        Toast.makeText(this, "Reserva preparada: " + tipoSelecionado.getNome() + " em " + diaEvento + " (" + convidados + " convidados).", Toast.LENGTH_LONG).show();
+
+        ArrayList<String> extrasSelecionados = new ArrayList<>();
+        Produto catering = getProdutoSelecionado(binding.rgCatering);
+        Produto fotografia = getProdutoSelecionado(binding.rgFotografia);
+        Produto animacao = getProdutoSelecionado(binding.rgAnimacao);
+        if (catering != null) {
+            extrasSelecionados.add(catering.getNome());
+        }
+        if (fotografia != null) {
+            extrasSelecionados.add(fotografia.getNome());
+        }
+        if (animacao != null) {
+            extrasSelecionados.add(animacao.getNome());
+        }
+
+        String textoExtras = extrasSelecionados.isEmpty() ? "Sem extras" : TextUtils.join(", ", extrasSelecionados);
+        Toast.makeText(this, "Reserva preparada: " + tipoSelecionado.getNome() + " em " + diaEvento + " (" + convidados + " convidados) | " + textoExtras, Toast.LENGTH_LONG).show();
     }
 
     @Override

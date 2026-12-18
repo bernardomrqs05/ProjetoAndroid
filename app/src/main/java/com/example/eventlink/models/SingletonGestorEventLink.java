@@ -12,6 +12,7 @@ import com.android.volley.toolbox.Volley;
 import com.example.eventlink.listeners.LocaisListener;
 import com.example.eventlink.listeners.LoginListener;
 import com.example.eventlink.listeners.LogoutListener;
+import com.example.eventlink.listeners.ProdutosListener;
 import com.example.eventlink.listeners.TiposEventoListener;
 import com.example.eventlink.utils.EventLinkJsonParser;
 
@@ -25,10 +26,12 @@ public class SingletonGestorEventLink {
     private static RequestQueue volleyQueue = null;
 
     private ArrayList<Local> locais;
+    private ArrayList<Produto> produtos;
     private final LocalBDHelper localBD;
     private LocaisListener locaisListener;
     private LoginListener loginListener;
     private TiposEventoListener tiposEventoListener;
+    private ProdutosListener produtosListener;
     private LogoutListener logoutListener;
     private String ipServidor = "10.0.2.2";
 
@@ -42,10 +45,9 @@ public class SingletonGestorEventLink {
 
     private SingletonGestorEventLink(Context context) {
         locais = new ArrayList<>();
+        produtos = new ArrayList<>();
         localBD = new LocalBDHelper(context.getApplicationContext());
     }
-
-    // --- Configuração do IP e URLs ---
 
     public void setIpServidor(String newIp) {
         if (newIp != null && !newIp.trim().isEmpty()) {
@@ -70,8 +72,6 @@ public class SingletonGestorEventLink {
         return getBaseUrlApi() + "local?access-token=" + token;
     }
 
-    // --- Listeners ---
-
     public void setLocaisListener(LocaisListener locaisListener) {
         this.locaisListener = locaisListener;
     }
@@ -79,8 +79,6 @@ public class SingletonGestorEventLink {
     public void setLoginListener(LoginListener loginListener) {
         this.loginListener = loginListener;
     }
-
-    // --- Login API ---
 
     public void loginAPI(final String email, final String password, final Context context) {
         if (!EventLinkJsonParser.isConnectionInternet(context)) {
@@ -137,8 +135,6 @@ public class SingletonGestorEventLink {
         volleyQueue.add(req);
     }
 
-    // --- Base de Dados Local (SQLite) ---
-
     public ArrayList<Local> getLocaisBD() {
         locais = localBD.getAllLocaisBD();
         return new ArrayList<>(locais);
@@ -164,8 +160,6 @@ public class SingletonGestorEventLink {
         }
         return null;
     }
-
-    // --- Locais API ---
 
     public void getAllLocaisAPI(final Context context, final String token) {
         if ("offline_token".equals(token) || !EventLinkJsonParser.isConnectionInternet(context)) {
@@ -214,7 +208,6 @@ public class SingletonGestorEventLink {
         return extras;
     }
 
-    // Logout
     public void setLogoutListener(LogoutListener logoutListener) {
         this.logoutListener = logoutListener;
     }
@@ -255,7 +248,6 @@ public class SingletonGestorEventLink {
         volleyQueue.add(req);
     }
 
-    //Tipo Evento API
     public void setTiposEventoListener(TiposEventoListener tiposEventoListener) {
         this.tiposEventoListener = tiposEventoListener;
     }
@@ -288,6 +280,62 @@ public class SingletonGestorEventLink {
                         android.util.Log.e("API_TIPO_EVENTO", "Erro: " + error.toString());
                     }
                     Toast.makeText(context, "Erro ao obter tipos de evento da API", Toast.LENGTH_SHORT).show();
+                }
+        );
+
+        req.setRetryPolicy(new DefaultRetryPolicy(
+                10000,
+                DefaultRetryPolicy.DEFAULT_MAX_RETRIES,
+                DefaultRetryPolicy.DEFAULT_BACKOFF_MULT
+        ));
+
+        volleyQueue.add(req);
+    }
+
+    public void setProdutosListener(ProdutosListener produtosListener) {
+        this.produtosListener = produtosListener;
+    }
+
+    private String getUrlApiProdutos(String token) {
+        return getBaseUrlApi() + "produto?access-token=" + token;
+    }
+
+    public ArrayList<Produto> getProdutos() {
+        return new ArrayList<>(produtos);
+    }
+
+    public void getAllProdutosAPI(final Context context, final String token) {
+        if ("offline_token".equals(token) || !EventLinkJsonParser.isConnectionInternet(context)) {
+            Toast.makeText(context, "Sem ligação à internet", Toast.LENGTH_SHORT).show();
+            if (produtosListener != null) {
+                produtosListener.onRefreshListaProdutos(new ArrayList<>());
+            }
+            return;
+        }
+        JsonArrayRequest req = new JsonArrayRequest(
+                Request.Method.GET,
+                getUrlApiProdutos(token),
+                null,
+                response -> {
+                    produtos = EventLinkJsonParser.parserJsonProdutos(response);
+                    if (produtosListener != null) {
+                        produtosListener.onRefreshListaProdutos(produtos);
+                    }
+                },
+                error -> {
+                    android.util.Log.e("API_PRODUTO", "URL: " + getUrlApiProdutos(token));
+                    if (error.networkResponse != null) {
+                        android.util.Log.e("API_PRODUTO", "Status: " + error.networkResponse.statusCode);
+                        if (error.networkResponse.data != null) {
+                            android.util.Log.e("API_PRODUTO", "Body: " + new String(error.networkResponse.data));
+                        }
+                    } else {
+                        android.util.Log.e("API_PRODUTO", "Erro: " + error.toString());
+                    }
+                    Toast.makeText(context, "Erro ao obter produtos da API", Toast.LENGTH_SHORT).show();
+                    if (produtosListener != null) {
+                        produtosListener.onRefreshListaProdutos(new ArrayList<>());
+                    }
                 }
         );
 

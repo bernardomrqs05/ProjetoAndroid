@@ -5,6 +5,7 @@ import android.net.ConnectivityManager;
 import android.net.NetworkInfo;
 
 import com.example.eventlink.models.Local;
+import com.example.eventlink.models.Produto;
 import com.example.eventlink.models.TipoEvento;
 
 import org.json.JSONArray;
@@ -110,4 +111,24 @@ public class EventLinkJsonParser {
         }
         return lista;
     }
+
+    public static ArrayList<Produto> parserJsonProdutos(JSONArray response) {
+        ArrayList<Produto> tempLista = new ArrayList<>();
+        try {
+            for (int i = 0; i < response.length(); i++) {
+                JSONObject json = response.getJSONObject(i);
+                int id = json.getInt("id");
+                String nome = json.getString("nome");
+                String categoria = json.getString("categoria");
+                String tipoCobranca = json.getString("tipo_cobranca");
+                double preco = Double.parseDouble(json.optString("preco", "0"));
+                int ativo = json.optInt("ativo", 1);
+                tempLista.add(new Produto(id, nome, categoria, tipoCobranca, preco, ativo));
+            }
+        } catch (JSONException | NumberFormatException e) {
+            e.printStackTrace();
+        }
+        return tempLista;
+    }
+
 }
