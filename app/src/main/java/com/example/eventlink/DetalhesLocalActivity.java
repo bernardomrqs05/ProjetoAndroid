@@ -2,6 +2,7 @@ package com.example.eventlink;
 
 import android.annotation.SuppressLint;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.os.Bundle;
@@ -17,14 +18,16 @@ import androidx.core.view.WindowInsetsCompat;
 import com.bumptech.glide.Glide;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
 import com.example.eventlink.databinding.ActivityDetalhesLocalBinding;
+import com.example.eventlink.listeners.ProdutosListener;
 import com.example.eventlink.models.Local;
+import com.example.eventlink.models.Produto;
 import com.example.eventlink.models.SingletonGestorEventLink;
 import com.google.android.material.chip.Chip;
 
 import java.util.ArrayList;
 import java.util.Locale;
 
-public class DetalhesLocalActivity extends AppCompatActivity {
+public class DetalhesLocalActivity extends AppCompatActivity implements ProdutosListener {
 
     public static final String EXTRA_ID_LOCAL = "ID_LOCAL";
     private ActivityDetalhesLocalBinding binding;
@@ -45,7 +48,6 @@ public class DetalhesLocalActivity extends AppCompatActivity {
         });
 
         carregarDadosLocal();
-        carregarServicosExtra();
     }
 
     @SuppressLint("SetTextI18n")
@@ -87,20 +89,28 @@ public class DetalhesLocalActivity extends AppCompatActivity {
                         ? local.getDescricao()
                         : "Sem descrição disponível."
         );
+
+        SharedPreferences prefs = getSharedPreferences(LoginActivity.PREFS_NAME, MODE_PRIVATE);
+        String token = prefs.getString(LoginActivity.KEY_TOKEN, "");
+
+        SingletonGestorEventLink.getInstance(this).setProdutosListener(this);
+        SingletonGestorEventLink.getInstance(this).getAllProdutosAPI(this, token);
     }
 
-    private void carregarServicosExtra() {
-        ArrayList<String> extras = SingletonGestorEventLink.getInstance(this).getServicosExtraFicticios();
+    @Override
+    public void onRefreshListaProdutos(ArrayList<Produto> listaProdutos) {
         binding.cgServicosExtra.removeAllViews();
-
-        for (String extra : extras) {
-            Chip chip = new Chip(this);
-            chip.setText(extra);
-            chip.setChipBackgroundColor(ColorStateList.valueOf(Color.parseColor("#E6E6E6")));
-            chip.setTextColor(Color.BLACK);
-            chip.setChipStrokeWidth(0f);
-            chip.setChipCornerRadius(50f);
-            binding.cgServicosExtra.addView(chip);
+        for (Produto produto : listaProdutos) {
+            if (produto.getAtivo() == 1) {
+                Chip chip = new Chip(this);
+                chip.setText(produto.getNome());
+                chip.setClickable(false);
+                chip.setCheckable(false);
+                chip.setEnsureMinTouchTargetSize(false);
+                chip.setChipBackgroundColor(ColorStateList.valueOf(Color.parseColor("#EEEEEE")));
+                chip.setChipStrokeWidth(0f);
+                binding.cgServicosExtra.addView(chip);
+            }
         }
     }
 
