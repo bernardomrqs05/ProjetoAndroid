@@ -7,7 +7,6 @@ import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.text.Editable;
-import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.view.MenuItem;
 import android.view.View;
@@ -26,6 +25,7 @@ import androidx.core.view.WindowInsetsCompat;
 
 import com.example.eventlink.databinding.ActivityReservaBinding;
 import com.example.eventlink.listeners.ProdutosListener;
+import com.example.eventlink.listeners.ReservaListener;
 import com.example.eventlink.listeners.TiposEventoListener;
 import com.example.eventlink.models.Local;
 import com.example.eventlink.models.Produto;
@@ -38,7 +38,7 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 
-public class ReservaActivity extends AppCompatActivity implements TiposEventoListener, ProdutosListener {
+public class ReservaActivity extends AppCompatActivity implements TiposEventoListener, ProdutosListener, ReservaListener {
 
     private ActivityReservaBinding binding;
     private int localId = -1;
@@ -107,7 +107,7 @@ public class ReservaActivity extends AppCompatActivity implements TiposEventoLis
 
         SingletonGestorEventLink.getInstance(this).setProdutosListener(this);
         SingletonGestorEventLink.getInstance(this).getAllProdutosAPI(this, token);
-
+        SingletonGestorEventLink.getInstance(this).setReservaListener(this);
         binding.spTipoEvento.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
@@ -357,22 +357,57 @@ public class ReservaActivity extends AppCompatActivity implements TiposEventoLis
 
         TipoEvento tipoSelecionado = (TipoEvento) binding.spTipoEvento.getSelectedItem();
 
-        ArrayList<String> extrasSelecionados = new ArrayList<>();
+        ArrayList<Integer> idsProdutos = new ArrayList<>();
         Produto catering = getProdutoSelecionado(binding.rgCatering);
         Produto fotografia = getProdutoSelecionado(binding.rgFotografia);
         Produto animacao = getProdutoSelecionado(binding.rgAnimacao);
-        if (catering != null) {
-            extrasSelecionados.add(catering.getNome());
-        }
-        if (fotografia != null) {
-            extrasSelecionados.add(fotografia.getNome());
-        }
-        if (animacao != null) {
-            extrasSelecionados.add(animacao.getNome());
-        }
+        if (catering != null) idsProdutos.add(catering.getId());
+        if (fotografia != null) idsProdutos.add(fotografia.getId());
+        if (animacao != null) idsProdutos.add(animacao.getId());
 
-        String textoExtras = extrasSelecionados.isEmpty() ? "Sem extras" : TextUtils.join(", ", extrasSelecionados);
-        Toast.makeText(this, "Reserva preparada: " + tipoSelecionado.getNome() + " em " + diaEvento + " (" + convidados + " convidados) | " + textoExtras, Toast.LENGTH_LONG).show();
+        // Converter dd/MM/yyyy -> yyyy-MM-dd
+        String[] partes = diaEvento.split("/");
+        String dataIso = (partes.length == 3)
+                ? partes[2] + "-" + partes[1] + "-" + partes[0]
+                : diaEvento;
+
+        String dataInicio = dataIso + " 00:00:00";
+        String dataFim = dataIso + " 23:59:59";
+
+        String titulo = tipoSelecionado.getNome() + " - " + (nomeLocal != null && !nomeLocal.isEmpty() ? nomeLocal : "EventLink");
+        String descricao = "Reserva feita através da aplicação Android";
+
+        SharedPreferences prefs = getSharedPreferences(LoginActivity.PREFS_NAME, MODE_PRIVATE);
+        String token = prefs.getString(LoginActivity.KEY_TOKEN, "");
+        int clienteId = prefs.getInt("USER_ID", -1);
+
+        binding.btnReservar.setEnabled(false);
+        SingletonGestorEventLink.getInstance(this).adicionarReservaAPI(
+                this,
+                token,
+                clienteId,
+                localId,
+                tipoSelecionado.getId(),
+                titulo,
+                descricao,
+                convidados,
+                dataInicio,
+                dataFim,
+                idsProdutos
+        );
+    }
+
+    @Override
+    public void onReservaSucesso(String mensagem) {
+        binding.btnReservar.setEnabled(true);
+        Toast.makeText(this, mensagem, Toast.LENGTH_LONG).show();
+        finish();
+    }
+
+    @Override
+    public void onReservaErro(String erro) {
+        binding.btnReservar.setEnabled(true);
+        Toast.makeText(this, erro, Toast.LENGTH_LONG).show();
     }
 
     @Override

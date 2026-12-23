@@ -7,14 +7,21 @@ import com.android.volley.DefaultRetryPolicy;
 import com.android.volley.Request;
 import com.android.volley.RequestQueue;
 import com.android.volley.toolbox.JsonArrayRequest;
+import com.android.volley.toolbox.JsonObjectRequest;
 import com.android.volley.toolbox.StringRequest;
 import com.android.volley.toolbox.Volley;
+import com.example.eventlink.listeners.ListaEventosListener;
 import com.example.eventlink.listeners.LocaisListener;
 import com.example.eventlink.listeners.LoginListener;
 import com.example.eventlink.listeners.LogoutListener;
 import com.example.eventlink.listeners.ProdutosListener;
+import com.example.eventlink.listeners.ReservaListener;
 import com.example.eventlink.listeners.TiposEventoListener;
 import com.example.eventlink.utils.EventLinkJsonParser;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -33,6 +40,9 @@ public class SingletonGestorEventLink {
     private TiposEventoListener tiposEventoListener;
     private ProdutosListener produtosListener;
     private LogoutListener logoutListener;
+    private ReservaListener reservaListener;
+    private ListaEventosListener listaEventosListener;
+    private ArrayList<Evento> eventos = new ArrayList<>();
     private String ipServidor = "10.0.2.2";
 
     public static synchronized SingletonGestorEventLink getInstance(Context context) {
@@ -344,6 +354,147 @@ public class SingletonGestorEventLink {
                 DefaultRetryPolicy.DEFAULT_MAX_RETRIES,
                 DefaultRetryPolicy.DEFAULT_BACKOFF_MULT
         ));
+
+        volleyQueue.add(req);
+    }
+
+    //Fazer reserva
+    public void setReservaListener(ReservaListener reservaListener) {
+        this.reservaListener = reservaListener;
+    }
+
+    private String getUrlApiCriarEvento(String token) {
+        return getBaseUrlApi() + "evento?access-token=" + token;
+    }
+
+    public void adicionarReservaAPI(Context context, String token, int clienteId, int localId,
+                                    int tipoEventoId, String titulo, String descricao,
+                                    int numEstimadoPessoas, String dataInicio, String dataFim,
+                                    ArrayList<Integer> idsProdutos) {
+        JSONObject body = new JSONObject();
+        try {
+            body.put("cliente_id", clienteId);
+            body.put("local_id", localId);
+            body.put("tipo_evento_id", tipoEventoId);
+            body.put("titulo", titulo);
+            body.put("descricao", descricao);
+            body.put("num_estimado_pessoas", numEstimadoPessoas);
+            body.put("data_inicio", dataInicio);
+            body.put("data_fim", dataFim);
+            body.put("estado", "pendente");
+            JSONArray produtosArray = new JSONArray();
+            for (Integer idProduto : idsProdutos) {
+                produtosArray.put(idProduto);
+            }
+            body.put("produtos", produtosArray);
+        } catch (JSONException e) {
+            if (reservaListener != null) {
+                reservaListener.onReservaErro("Erro ao preparar os dados da reserva.");
+            }
+            return;
+        }
+
+        JsonObjectRequest req = new JsonObjectRequest(
+                Request.Method.POST,
+                getUrlApiCriarEvento(token),
+                body,
+                response -> {
+                    if (reservaListener != null) {
+                        reservaListener.onReservaSucesso("Reserva efetuada com sucesso!");
+                    }
+                },
+                error -> {
+                    String msg = "Erro ao submeter a reserva.";
+                    if (error.networkResponse != null && error.networkResponse.data != null) {
+                        msg = "Erro (" + error.networkResponse.statusCode + "): " + new String(error.networkResponse.data);
+                    }
+                    if (reservaListener != null) {
+                        reservaListener.onReservaErro(msg);
+                    }
+                }
+        );
+        android.util.Log.d("API_RESERVA", "JSON enviado: " + body.toString());
+        volleyQueue.add(req);
+    }
+
+    //Produtos Extras
+    public Produto getProduto(int id) {
+        if (produtos == null) {
+            return null;
+        }
+        for (Produto p : produtos) {
+            if (p.getId() == id) {
+                return p;
+            }
+        }
+        return null;
+    }
+
+    //Eventos
+    public void setListaEventosListener(ListaEventosListener listener) {
+        this.listaEventosListener = listener;
+    }
+
+    private String getUrlApiEventos(String token) {
+        return getBaseUrlApi() + "evento?access-token=" + token;
+    }
+
+    public void getAllEventosAPI(Context context, String token, int clienteId) {
+        JsonArrayRequest req = new JsonArrayRequest(
+                Request.Method.GET,
+                getUrlApiEventos(token),
+                null,
+                response -> {
+                    eventos.clear();
+                    try {
+                        for (int i = 0; i < response.length(); i++) {
+                            JSONObject obj = response.getJSONObject(i);
+                            int cId = obj.optInt("cliente_id", -1);
+                            if (clienteId != -1 && cId != clienteId) {
+                                continue;
+                            }
+                            Evento e = new Evento(
+                                    obj.getInt("id"),
+                                    cId,
+                                    obj.getInt("local_id"),
+                                    obj.getInt("tipo_evento_id"),
+                                    obj.optString("titulo", ""),
+                                    obj.optString("descricao", ""),
+                                    obj.optInt("num_estimado_pessoas", 0),
+                                    obj.optString("data_inicio", ""),
+                                    obj.optString("data_fim", ""),
+                                    obj.optString("estado", "pendente")
+                            );
+
+                            ArrayList<String> nomesProdutos = new ArrayList<>();
+                            JSONArray arrProdutos = obj.optJSONArray("produtos");
+                            if (arrProdutos != null) {
+                                for (int j = 0; j < arrProdutos.length(); j++) {
+                                    Object item = arrProdutos.opt(j);
+                                    if (item instanceof JSONObject) {
+                                        String nome = ((JSONObject) item).optString("nome", "");
+                                        if (!nome.isEmpty()) nomesProdutos.add(nome);
+                                    } else if (item instanceof String) {
+                                        nomesProdutos.add((String) item);
+                                    } else if (item instanceof Integer) {
+                                        Produto p = getProduto((Integer) item);
+                                        if (p != null) nomesProdutos.add(p.getNome());
+                                    }
+                                }
+                            }
+                            e.setNomesProdutos(nomesProdutos);
+                            eventos.add(e);
+                        }
+                    } catch (JSONException ex) {
+                        ex.printStackTrace();
+                    }
+
+                    if (listaEventosListener != null) {
+                        listaEventosListener.onRefreshListaEventos(new ArrayList<>(eventos));
+                    }
+                },
+                error -> Toast.makeText(context, "Erro ao carregar reservas.", Toast.LENGTH_SHORT).show()
+        );
 
         volleyQueue.add(req);
     }

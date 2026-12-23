@@ -1,23 +1,30 @@
 package com.example.eventlink.fragments;
 
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ListView;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
+
+import com.example.eventlink.LoginActivity;
 import com.example.eventlink.R;
-import com.example.eventlink.adapters.ReservaAdapter;
-import com.example.eventlink.models.Reserva;
+import com.example.eventlink.adapters.ListaReservasAdapter;
+import com.example.eventlink.listeners.ListaEventosListener;
+import com.example.eventlink.models.Evento;
+import com.example.eventlink.models.SingletonGestorEventLink;
+
 import java.util.ArrayList;
 
-public class ListaReservasFragment extends Fragment {
+public class ListaReservasFragment extends Fragment implements ListaEventosListener {
 
     private ListView lvReservas;
-    private ReservaAdapter adapter;
-    private ArrayList<Reserva> listaReservas;
+    private ListaReservasAdapter adapter;
 
     public ListaReservasFragment() {
     }
@@ -29,14 +36,37 @@ public class ListaReservasFragment extends Fragment {
 
         lvReservas = view.findViewById(R.id.lvReservas);
 
-        listaReservas = new ArrayList<>();
-        listaReservas.add(new Reserva("Quinta do Vale Encantado", "Leiria", "15/08/2026", 150, "Catering, Animação", "Pendente"));
-        listaReservas.add(new Reserva("Auditório Oceano Atlântico", "Nazaré", "22/09/2026", 80, "Fotografia", "Aguardando"));
-        listaReservas.add(new Reserva("Solar da Serra", "Batalha", "10/05/2026", 200, "Catering, Fotografia", "Concluída"));
+        if (getContext() != null) {
+            SharedPreferences prefs = requireContext().getSharedPreferences(LoginActivity.PREFS_NAME, Context.MODE_PRIVATE);
+            String token = prefs.getString(LoginActivity.KEY_TOKEN, "");
+            int clienteId = prefs.getInt("USER_ID", -1);
 
-        adapter = new ReservaAdapter(getContext(), listaReservas);
-        lvReservas.setAdapter(adapter);
+            SingletonGestorEventLink.getInstance(requireContext()).setListaEventosListener(this);
+            SingletonGestorEventLink.getInstance(requireContext()).getAllEventosAPI(requireContext(), token, clienteId);
+        }
 
         return view;
+    }
+
+    @Override
+    public void onRefreshListaEventos(ArrayList<Evento> listaEventos) {
+        if (!isAdded() || getContext() == null) {
+            return;
+        }
+        adapter = new ListaReservasAdapter(requireContext(), listaEventos);
+        lvReservas.setAdapter(adapter);
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (getContext() != null) {
+            SharedPreferences prefs = requireContext().getSharedPreferences(LoginActivity.PREFS_NAME, Context.MODE_PRIVATE);
+            String token = prefs.getString(LoginActivity.KEY_TOKEN, "");
+            int clienteId = prefs.getInt("USER_ID", -1);
+
+            SingletonGestorEventLink.getInstance(requireContext()).setListaEventosListener(this);
+            SingletonGestorEventLink.getInstance(requireContext()).getAllEventosAPI(requireContext(), token, clienteId);
+        }
     }
 }
