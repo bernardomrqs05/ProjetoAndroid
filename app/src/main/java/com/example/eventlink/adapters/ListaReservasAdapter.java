@@ -20,17 +20,24 @@ import com.example.eventlink.models.SingletonGestorEventLink;
 import com.google.android.material.button.MaterialButton;
 
 import java.util.ArrayList;
+import java.util.Locale;
 
 public class ListaReservasAdapter extends BaseAdapter {
+
+    public interface OnEventoClickListener {
+        void onEventoClick(Evento evento);
+    }
 
     private final Context context;
     private final LayoutInflater inflater;
     private final ArrayList<Evento> listaEventos;
+    private final OnEventoClickListener listener;
 
-    public ListaReservasAdapter(Context context, ArrayList<Evento> listaEventos) {
+    public ListaReservasAdapter(Context context, ArrayList<Evento> listaEventos, OnEventoClickListener listener) {
         this.context = context;
         this.inflater = LayoutInflater.from(context);
         this.listaEventos = listaEventos;
+        this.listener = listener;
     }
 
     @Override
@@ -60,7 +67,8 @@ public class ListaReservasAdapter extends BaseAdapter {
         }
 
         Evento evento = listaEventos.get(position);
-        Local local = SingletonGestorEventLink.getInstance(context).getLocal(evento.getLocalId());
+        SingletonGestorEventLink gestor = SingletonGestorEventLink.getInstance(context);
+        Local local = gestor.getLocal(evento.getLocalId());
 
         if (local != null) {
             holder.tvNomeEspaco.setText(local.getNome());
@@ -76,9 +84,11 @@ public class ListaReservasAdapter extends BaseAdapter {
             holder.tvLocalizacao.setText("Local #" + evento.getLocalId());
         }
 
-        // Formatar "2026-12-22 00:00:00" -> "22/12/2026"
         holder.tvDiaEvento.setText("Dia: " + formatarData(evento.getDataInicio()));
         holder.tvConvidados.setText("Convidados: " + evento.getNumEstimadoPessoas());
+
+        double total = gestor.calcularTotalEvento(evento);
+        holder.tvPrecoTotal.setText(String.format(Locale.getDefault(), "Total: %.2f €", total));
 
         if (evento.getNomesProdutos() != null && !evento.getNomesProdutos().isEmpty()) {
             holder.tvServicosExtra.setText("Serviços Extra: " + TextUtils.join(", ", evento.getNomesProdutos()));
@@ -86,10 +96,9 @@ public class ListaReservasAdapter extends BaseAdapter {
             holder.tvServicosExtra.setText("Serviços Extra: Sem extras");
         }
 
-        // Estado + visibilidade do botão/texto
-        String estado = evento.getEstado() != null ? evento.getEstado().toLowerCase() : "rascunho";
+        String estado = evento.getEstado() != null ? evento.getEstado().toLowerCase() : "pendente";
         switch (estado) {
-            case "rascunho":
+            case "pendente":
                 holder.tvEstado.setText("Pendente");
                 holder.tvEstado.setBackgroundColor(Color.parseColor("#FFA000"));
                 holder.tvAguardarResposta.setVisibility(View.VISIBLE);
@@ -106,6 +115,13 @@ public class ListaReservasAdapter extends BaseAdapter {
                 holder.btnAcao.setOnClickListener(v ->
                         Toast.makeText(context, "Abrir pagamento da reserva #" + evento.getId(), Toast.LENGTH_SHORT).show()
                 );
+                break;
+
+            case "em_execucao":
+                holder.tvEstado.setText("Em execução");
+                holder.tvEstado.setBackgroundColor(Color.parseColor("#EF6C00"));
+                holder.tvAguardarResposta.setVisibility(View.GONE);
+                holder.btnAcao.setVisibility(View.GONE);
                 break;
 
             case "concluido":
@@ -137,6 +153,12 @@ public class ListaReservasAdapter extends BaseAdapter {
                 break;
         }
 
+        convertView.setOnClickListener(v -> {
+            if (listener != null) {
+                listener.onEventoClick(evento);
+            }
+        });
+
         return convertView;
     }
 
@@ -151,7 +173,7 @@ public class ListaReservasAdapter extends BaseAdapter {
     }
 
     private static class ViewHolder {
-        TextView tvEstado, tvNomeEspaco, tvLocalizacao, tvDiaEvento, tvConvidados, tvServicosExtra, tvAguardarResposta;
+        TextView tvEstado, tvNomeEspaco, tvLocalizacao, tvDiaEvento, tvConvidados, tvPrecoTotal, tvServicosExtra, tvAguardarResposta;
         ImageView ivEspaco;
         MaterialButton btnAcao;
 
@@ -162,6 +184,7 @@ public class ListaReservasAdapter extends BaseAdapter {
             tvLocalizacao = v.findViewById(R.id.tvLocalizacaoReserva);
             tvDiaEvento = v.findViewById(R.id.tvDiaEventoReserva);
             tvConvidados = v.findViewById(R.id.tvConvidadosReserva);
+            tvPrecoTotal = v.findViewById(R.id.tvPrecoTotalReserva);
             tvServicosExtra = v.findViewById(R.id.tvServicosExtraReserva);
             tvAguardarResposta = v.findViewById(R.id.tvAguardarResposta);
             btnAcao = v.findViewById(R.id.btnAcaoReserva);

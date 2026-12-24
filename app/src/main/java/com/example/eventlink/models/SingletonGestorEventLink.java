@@ -10,6 +10,7 @@ import com.android.volley.toolbox.JsonArrayRequest;
 import com.android.volley.toolbox.JsonObjectRequest;
 import com.android.volley.toolbox.StringRequest;
 import com.android.volley.toolbox.Volley;
+import com.example.eventlink.listeners.FaturasListener;
 import com.example.eventlink.listeners.ListaEventosListener;
 import com.example.eventlink.listeners.LocaisListener;
 import com.example.eventlink.listeners.LoginListener;
@@ -23,6 +24,8 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
@@ -34,6 +37,8 @@ public class SingletonGestorEventLink {
 
     private ArrayList<Local> locais;
     private ArrayList<Produto> produtos;
+    private ArrayList<TipoEvento> tiposEvento = new ArrayList<>();
+    private final HashMap<Integer, Double> totaisFaturas = new HashMap<>();
     private final LocalBDHelper localBD;
     private LocaisListener locaisListener;
     private LoginListener loginListener;
@@ -42,6 +47,7 @@ public class SingletonGestorEventLink {
     private LogoutListener logoutListener;
     private ReservaListener reservaListener;
     private ListaEventosListener listaEventosListener;
+    private FaturasListener faturasListener;
     private ArrayList<Evento> eventos = new ArrayList<>();
     private String ipServidor = "10.0.2.2";
 
@@ -257,6 +263,15 @@ public class SingletonGestorEventLink {
         return getBaseUrlApi() + "tipo-evento?access-token=" + token;
     }
 
+    public TipoEvento getTipoEvento(int id) {
+        for (TipoEvento t : tiposEvento) {
+            if (t.getId() == id) {
+                return t;
+            }
+        }
+        return null;
+    }
+
     public void getAllTiposEventoAPI(final Context context, final String token) {
         if (!EventLinkJsonParser.isConnectionInternet(context)) {
             Toast.makeText(context, "Sem ligação à internet", Toast.LENGTH_SHORT).show();
@@ -267,9 +282,9 @@ public class SingletonGestorEventLink {
                 getUrlApiTiposEvento(token),
                 null,
                 response -> {
-                    ArrayList<TipoEvento> tipos = EventLinkJsonParser.parserJsonTiposEvento(response);
+                    tiposEvento = EventLinkJsonParser.parserJsonTiposEvento(response);
                     if (tiposEventoListener != null) {
-                        tiposEventoListener.onRefreshListaTiposEvento(tipos);
+                        tiposEventoListener.onRefreshListaTiposEvento(tiposEvento);
                     }
                 },
                 error -> {
@@ -303,6 +318,18 @@ public class SingletonGestorEventLink {
 
     public ArrayList<Produto> getProdutos() {
         return new ArrayList<>(produtos);
+    }
+
+    public Produto getProduto(int id) {
+        if (produtos == null) {
+            return null;
+        }
+        for (Produto p : produtos) {
+            if (p.getId() == id) {
+                return p;
+            }
+        }
+        return null;
     }
 
     public void getAllProdutosAPI(final Context context, final String token) {
@@ -349,13 +376,16 @@ public class SingletonGestorEventLink {
         volleyQueue.add(req);
     }
 
-    //Fazer reserva
     public void setReservaListener(ReservaListener reservaListener) {
         this.reservaListener = reservaListener;
     }
 
     private String getUrlApiCriarEvento(String token) {
         return getBaseUrlApi() + "evento?access-token=" + token;
+    }
+
+    private String getUrlApiEditarEvento(int eventoId, String token) {
+        return getBaseUrlApi() + "evento/" + eventoId + "?access-token=" + token;
     }
 
     public void adicionarReservaAPI(Context context, String token, int clienteId, int localId,
@@ -374,8 +404,10 @@ public class SingletonGestorEventLink {
             body.put("data_fim", dataFim);
             body.put("estado", "pendente");
             JSONArray produtosArray = new JSONArray();
-            for (Integer idProduto : idsProdutos) {
-                produtosArray.put(idProduto);
+            if (idsProdutos != null) {
+                for (Integer idProduto : idsProdutos) {
+                    produtosArray.put(idProduto);
+                }
             }
             body.put("produtos", produtosArray);
         } catch (JSONException e) {
@@ -404,30 +436,197 @@ public class SingletonGestorEventLink {
                     }
                 }
         );
+
+        req.setRetryPolicy(new DefaultRetryPolicy(
+                10000,
+                DefaultRetryPolicy.DEFAULT_MAX_RETRIES,
+                DefaultRetryPolicy.DEFAULT_BACKOFF_MULT
+        ));
+
         android.util.Log.d("API_RESERVA", "JSON enviado: " + body.toString());
         volleyQueue.add(req);
     }
 
-    //Produtos Extras
-    public Produto getProduto(int id) {
-        if (produtos == null) {
-            return null;
-        }
-        for (Produto p : produtos) {
-            if (p.getId() == id) {
-                return p;
+    public void editarReservaAPI(Context context, String token, int eventoId, int localId,
+                                 int tipoEventoId, String titulo, String descricao,
+                                 int numEstimadoPessoas, String dataInicio, String dataFim,
+                                 ArrayList<Integer> idsProdutos) {
+        JSONObject body = new JSONObject();
+        try {
+            body.put("local_id", localId);
+            body.put("tipo_evento_id", tipoEventoId);
+            body.put("titulo", titulo);
+            body.put("descricao", descricao);
+            body.put("num_estimado_pessoas", numEstimadoPessoas);
+            body.put("data_inicio", dataInicio);
+            body.put("data_fim", dataFim);
+            JSONArray produtosArray = new JSONArray();
+            if (idsProdutos != null) {
+                for (Integer idProduto : idsProdutos) {
+                    produtosArray.put(idProduto);
+                }
             }
+            body.put("produtos", produtosArray);
+        } catch (JSONException e) {
+            if (reservaListener != null) {
+                reservaListener.onReservaErro("Erro ao preparar os dados da reserva.");
+            }
+            return;
         }
-        return null;
+
+        JsonObjectRequest req = new JsonObjectRequest(
+                Request.Method.PUT,
+                getUrlApiEditarEvento(eventoId, token),
+                body,
+                response -> {
+                    if (reservaListener != null) {
+                        reservaListener.onReservaSucesso("Reserva atualizada com sucesso!");
+                    }
+                },
+                error -> {
+                    String msg = "Erro ao atualizar a reserva.";
+                    if (error.networkResponse != null && error.networkResponse.data != null) {
+                        msg = "Erro (" + error.networkResponse.statusCode + "): " + new String(error.networkResponse.data);
+                    }
+                    if (reservaListener != null) {
+                        reservaListener.onReservaErro(msg);
+                    }
+                }
+        );
+
+        req.setRetryPolicy(new DefaultRetryPolicy(
+                10000,
+                DefaultRetryPolicy.DEFAULT_MAX_RETRIES,
+                DefaultRetryPolicy.DEFAULT_BACKOFF_MULT
+        ));
+
+        android.util.Log.d("API_RESERVA_EDITAR", "JSON enviado: " + body.toString());
+        volleyQueue.add(req);
     }
 
-    //Eventos
+    public void setFaturasListener(FaturasListener listener) {
+        this.faturasListener = listener;
+    }
+
+    private String getUrlApiFaturas(String token) {
+        return getBaseUrlApi() + "fatura?access-token=" + token;
+    }
+
+    public Double getTotalFaturaEvento(int eventoId) {
+        return totaisFaturas.get(eventoId);
+    }
+
+    private double arredondar(double valor) {
+        return BigDecimal.valueOf(valor).setScale(2, RoundingMode.HALF_UP).doubleValue();
+    }
+
+    public double[] calcularValoresEvento(Evento evento) {
+        if (evento == null) {
+            return new double[]{0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
+        }
+        double precoBase = 0.0;
+        Local local = getLocal(evento.getLocalId());
+        if (local != null) {
+            precoBase = local.getPrecoAluguerBase();
+        }
+        double precoPorPessoa = 0.0;
+        TipoEvento tipoEvento = getTipoEvento(evento.getTipoEventoId());
+        if (tipoEvento != null) {
+            precoPorPessoa = tipoEvento.getPrecoBasePessoa();
+        }
+        double subtotalConvidados = arredondar(precoPorPessoa * evento.getNumEstimadoPessoas());
+        double totalProdutos = arredondar(evento.getTotalProdutos());
+        double taxaFixa = arredondar(evento.getTaxaFixaOrganizacao());
+        double baseSemPlataforma = arredondar(precoBase + subtotalConvidados + totalProdutos + taxaFixa);
+        double taxaPlataforma = BigDecimal.valueOf(baseSemPlataforma)
+                .multiply(BigDecimal.valueOf(evento.getTaxaPlataformaPercentual()))
+                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP)
+                .doubleValue();
+        double valorLiquido = arredondar(baseSemPlataforma + taxaPlataforma);
+        double valorIva = BigDecimal.valueOf(valorLiquido)
+                .multiply(new BigDecimal("0.23"))
+                .setScale(2, RoundingMode.HALF_UP)
+                .doubleValue();
+        double valorTotal = arredondar(valorLiquido + valorIva);
+        return new double[]{precoBase, subtotalConvidados, totalProdutos, taxaFixa, taxaPlataforma, valorIva, valorTotal};
+    }
+
+    public double calcularTotalEvento(Evento evento) {
+        if (evento == null) {
+            return 0.0;
+        }
+        Double totalFatura = totaisFaturas.get(evento.getId());
+        if (totalFatura != null) {
+            return totalFatura;
+        }
+        return calcularValoresEvento(evento)[6];
+    }
+
+    public void getAllFaturasAPI(Context context, String token, int clienteId) {
+        if ("offline_token".equals(token) || !EventLinkJsonParser.isConnectionInternet(context)) {
+            return;
+        }
+        JsonArrayRequest req = new JsonArrayRequest(
+                Request.Method.GET,
+                getUrlApiFaturas(token),
+                null,
+                response -> {
+                    totaisFaturas.clear();
+                    try {
+                        for (int i = 0; i < response.length(); i++) {
+                            JSONObject obj = response.getJSONObject(i);
+                            int cId = obj.optInt("cliente_id", -1);
+                            if (clienteId != -1 && cId != clienteId) {
+                                continue;
+                            }
+                            if ("anulada".equalsIgnoreCase(obj.optString("estado", ""))) {
+                                continue;
+                            }
+                            int eventoId = obj.optInt("evento_id", -1);
+                            if (eventoId == -1) {
+                                continue;
+                            }
+                            try {
+                                double valorTotal = Double.parseDouble(obj.optString("valor_total", "0"));
+                                totaisFaturas.put(eventoId, valorTotal);
+                            } catch (NumberFormatException ignored) {
+                            }
+                        }
+                    } catch (JSONException ex) {
+                        ex.printStackTrace();
+                    }
+                    if (faturasListener != null) {
+                        faturasListener.onRefreshFaturas();
+                    }
+                },
+                error -> {
+                }
+        );
+
+        req.setRetryPolicy(new DefaultRetryPolicy(
+                10000,
+                DefaultRetryPolicy.DEFAULT_MAX_RETRIES,
+                DefaultRetryPolicy.DEFAULT_BACKOFF_MULT
+        ));
+
+        volleyQueue.add(req);
+    }
+
     public void setListaEventosListener(ListaEventosListener listener) {
         this.listaEventosListener = listener;
     }
 
     private String getUrlApiEventos(String token) {
         return getBaseUrlApi() + "evento?access-token=" + token;
+    }
+
+    public Evento getEvento(int id) {
+        for (Evento e : eventos) {
+            if (e.getId() == id) {
+                return e;
+            }
+        }
+        return null;
     }
 
     public void getAllEventosAPI(Context context, String token, int clienteId) {
@@ -444,6 +643,7 @@ public class SingletonGestorEventLink {
                             if (clienteId != -1 && cId != clienteId) {
                                 continue;
                             }
+                            int numPessoas = obj.optInt("num_estimado_pessoas", 0);
                             Evento e = new Evento(
                                     obj.getInt("id"),
                                     cId,
@@ -451,29 +651,73 @@ public class SingletonGestorEventLink {
                                     obj.getInt("tipo_evento_id"),
                                     obj.optString("titulo", ""),
                                     obj.optString("descricao", ""),
-                                    obj.optInt("num_estimado_pessoas", 0),
+                                    numPessoas,
                                     obj.optString("data_inicio", ""),
                                     obj.optString("data_fim", ""),
                                     obj.optString("estado", "pendente")
                             );
 
+                            double taxaFixa = 100.0;
+                            double taxaPlataforma = 5.0;
+                            try {
+                                taxaFixa = Double.parseDouble(obj.optString("taxa_fixa_organizacao", "100.00"));
+                            } catch (NumberFormatException ignored) {
+                            }
+                            try {
+                                taxaPlataforma = Double.parseDouble(obj.optString("taxa_plataforma_percentual", "5.00"));
+                            } catch (NumberFormatException ignored) {
+                            }
+                            e.setTaxaFixaOrganizacao(taxaFixa);
+                            e.setTaxaPlataformaPercentual(taxaPlataforma);
+
+                            double totalProdutos = 0.0;
                             ArrayList<String> nomesProdutos = new ArrayList<>();
+                            ArrayList<Integer> idsProdutos = new ArrayList<>();
                             JSONArray arrProdutos = obj.optJSONArray("produtos");
                             if (arrProdutos != null) {
                                 for (int j = 0; j < arrProdutos.length(); j++) {
                                     Object item = arrProdutos.opt(j);
                                     if (item instanceof JSONObject) {
-                                        String nome = ((JSONObject) item).optString("nome", "");
-                                        if (!nome.isEmpty()) nomesProdutos.add(nome);
+                                        JSONObject pObj = (JSONObject) item;
+                                        int prodId = pObj.optInt("id", -1);
+                                        if (prodId != -1) {
+                                            idsProdutos.add(prodId);
+                                        }
+                                        String nome = pObj.optString("nome", "");
+                                        if (!nome.isEmpty()) {
+                                            nomesProdutos.add(nome);
+                                        }
+                                        double precoProd = 0.0;
+                                        try {
+                                            precoProd = Double.parseDouble(pObj.optString("preco", "0"));
+                                        } catch (NumberFormatException ignored) {
+                                        }
+                                        String tipoCobranca = pObj.optString("tipo_cobranca", "fixo");
+                                        if ("por_pessoa".equalsIgnoreCase(tipoCobranca)) {
+                                            totalProdutos += precoProd * numPessoas;
+                                        } else {
+                                            totalProdutos += precoProd;
+                                        }
                                     } else if (item instanceof String) {
                                         nomesProdutos.add((String) item);
                                     } else if (item instanceof Integer) {
-                                        Produto p = getProduto((Integer) item);
-                                        if (p != null) nomesProdutos.add(p.getNome());
+                                        int prodId = (Integer) item;
+                                        idsProdutos.add(prodId);
+                                        Produto p = getProduto(prodId);
+                                        if (p != null) {
+                                            nomesProdutos.add(p.getNome());
+                                            if ("por_pessoa".equalsIgnoreCase(p.getTipoCobranca())) {
+                                                totalProdutos += p.getPreco() * numPessoas;
+                                            } else {
+                                                totalProdutos += p.getPreco();
+                                            }
+                                        }
                                     }
                                 }
                             }
                             e.setNomesProdutos(nomesProdutos);
+                            e.setIdsProdutos(idsProdutos);
+                            e.setTotalProdutos(totalProdutos);
                             eventos.add(e);
                         }
                     } catch (JSONException ex) {
@@ -486,6 +730,12 @@ public class SingletonGestorEventLink {
                 },
                 error -> Toast.makeText(context, "Erro ao carregar reservas.", Toast.LENGTH_SHORT).show()
         );
+
+        req.setRetryPolicy(new DefaultRetryPolicy(
+                10000,
+                DefaultRetryPolicy.DEFAULT_MAX_RETRIES,
+                DefaultRetryPolicy.DEFAULT_BACKOFF_MULT
+        ));
 
         volleyQueue.add(req);
     }

@@ -27,11 +27,14 @@ import com.example.eventlink.databinding.ActivityReservaBinding;
 import com.example.eventlink.listeners.ProdutosListener;
 import com.example.eventlink.listeners.ReservaListener;
 import com.example.eventlink.listeners.TiposEventoListener;
+import com.example.eventlink.models.Evento;
 import com.example.eventlink.models.Local;
 import com.example.eventlink.models.Produto;
 import com.example.eventlink.models.SingletonGestorEventLink;
 import com.example.eventlink.models.TipoEvento;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.HashMap;
@@ -40,11 +43,17 @@ import java.util.Map;
 
 public class ReservaActivity extends AppCompatActivity implements TiposEventoListener, ProdutosListener, ReservaListener {
 
+    public static final String EXTRA_EVENTO_ID = "EVENTO_ID";
+
     private ActivityReservaBinding binding;
+    private int eventoId = -1;
+    private Evento eventoEditar = null;
     private int localId = -1;
     private String nomeLocal = "";
     private double precoBase = 0.0;
     private int capacidadeMaxima = 0;
+    private double taxaFixaOrganizacao = 100.0;
+    private double taxaPlataformaPercentual = 5.0;
     private final Map<Integer, Produto> produtosPorBotao = new HashMap<>();
     private final Map<RadioGroup, Integer> selecionadoPorGrupo = new HashMap<>();
 
@@ -63,21 +72,31 @@ public class ReservaActivity extends AppCompatActivity implements TiposEventoLis
             return insets;
         });
 
-        if (getSupportActionBar() != null) {
-            getSupportActionBar().setDisplayHomeAsUpEnabled(true);
-            getSupportActionBar().setTitle("Reservar Espaço");
-        }
-        localId = getIntent().getIntExtra(DetalhesLocalActivity.EXTRA_ID_LOCAL, -1);
-        if (localId == -1) {
-            localId = getIntent().getIntExtra("LOCAL_ID", -1);
-        }
+        eventoId = getIntent().getIntExtra(EXTRA_EVENTO_ID, -1);
+        SingletonGestorEventLink gestor = SingletonGestorEventLink.getInstance(this);
 
-        nomeLocal = getIntent().getStringExtra("LOCAL_NOME");
-        precoBase = getIntent().getDoubleExtra("LOCAL_PRECO", 0.0);
-        capacidadeMaxima = getIntent().getIntExtra("LOCAL_CAPACIDADE", 0);
+        if (eventoId != -1) {
+            eventoEditar = gestor.getEvento(eventoId);
+            if (eventoEditar == null) {
+                Toast.makeText(this, "Erro ao carregar a reserva para edição.", Toast.LENGTH_SHORT).show();
+                finish();
+                return;
+            }
+            localId = eventoEditar.getLocalId();
+            taxaFixaOrganizacao = eventoEditar.getTaxaFixaOrganizacao();
+            taxaPlataformaPercentual = eventoEditar.getTaxaPlataformaPercentual();
+        } else {
+            localId = getIntent().getIntExtra(DetalhesLocalActivity.EXTRA_ID_LOCAL, -1);
+            if (localId == -1) {
+                localId = getIntent().getIntExtra("LOCAL_ID", -1);
+            }
+            nomeLocal = getIntent().getStringExtra("LOCAL_NOME");
+            precoBase = getIntent().getDoubleExtra("LOCAL_PRECO", 0.0);
+            capacidadeMaxima = getIntent().getIntExtra("LOCAL_CAPACIDADE", 0);
+        }
 
         if (localId != -1) {
-            Local local = SingletonGestorEventLink.getInstance(this).getLocal(localId);
+            Local local = gestor.getLocal(localId);
             if (local != null) {
                 if (nomeLocal == null || nomeLocal.isEmpty()) {
                     nomeLocal = local.getNome();
@@ -91,8 +110,17 @@ public class ReservaActivity extends AppCompatActivity implements TiposEventoLis
             }
         }
 
+        if (getSupportActionBar() != null) {
+            getSupportActionBar().setDisplayHomeAsUpEnabled(true);
+            getSupportActionBar().setTitle(eventoEditar != null ? "Editar Reserva" : "Reservar Espaço");
+        }
+
         if (nomeLocal != null && !nomeLocal.isEmpty()) {
-            binding.tvTituloEspaco.setText("Reservar " + nomeLocal);
+            binding.tvTituloEspaco.setText((eventoEditar != null ? "Editar " : "Reservar ") + nomeLocal);
+        }
+
+        if (eventoEditar != null) {
+            binding.btnReservar.setText("Guardar alterações");
         }
 
         binding.rgCatering.removeAllViews();
@@ -102,12 +130,13 @@ public class ReservaActivity extends AppCompatActivity implements TiposEventoLis
         SharedPreferences prefs = getSharedPreferences(LoginActivity.PREFS_NAME, MODE_PRIVATE);
         String token = prefs.getString(LoginActivity.KEY_TOKEN, "");
 
-        SingletonGestorEventLink.getInstance(this).setTiposEventoListener(this);
-        SingletonGestorEventLink.getInstance(this).getAllTiposEventoAPI(this, token);
+        gestor.setTiposEventoListener(this);
+        gestor.getAllTiposEventoAPI(this, token);
 
-        SingletonGestorEventLink.getInstance(this).setProdutosListener(this);
-        SingletonGestorEventLink.getInstance(this).getAllProdutosAPI(this, token);
-        SingletonGestorEventLink.getInstance(this).setReservaListener(this);
+        gestor.setProdutosListener(this);
+        gestor.getAllProdutosAPI(this, token);
+        gestor.setReservaListener(this);
+
         binding.spTipoEvento.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
@@ -118,9 +147,11 @@ public class ReservaActivity extends AppCompatActivity implements TiposEventoLis
             public void onNothingSelected(AdapterView<?> parent) {
             }
         });
+
         binding.etDiaEvento.setFocusable(false);
         binding.etDiaEvento.setClickable(true);
         binding.etDiaEvento.setOnClickListener(v -> abrirDatePicker());
+
         binding.btnAumentarConvidados.setOnClickListener(v -> {
             int atual = getNumeroConvidadosAtual();
             if (capacidadeMaxima > 0 && atual >= capacidadeMaxima) {
@@ -173,6 +204,13 @@ public class ReservaActivity extends AppCompatActivity implements TiposEventoLis
             }
         });
 
+        if (eventoEditar != null) {
+            binding.etDiaEvento.setText(formatarDataParaExibir(eventoEditar.getDataInicio()));
+            String convidadosStr = String.valueOf(eventoEditar.getNumEstimadoPessoas());
+            binding.etNumeroConvidados.setText(convidadosStr);
+            binding.etNumeroConvidados.setSelection(binding.etNumeroConvidados.getText().length());
+        }
+
         binding.btnReservar.setOnClickListener(v -> validarESubmeterReserva());
         atualizarOrcamento();
     }
@@ -190,6 +228,16 @@ public class ReservaActivity extends AppCompatActivity implements TiposEventoLis
         );
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         binding.spTipoEvento.setAdapter(adapter);
+
+        if (eventoEditar != null) {
+            for (int i = 0; i < opcoesSpinner.size(); i++) {
+                if (opcoesSpinner.get(i).getId() == eventoEditar.getTipoEventoId()) {
+                    binding.spTipoEvento.setSelection(i);
+                    break;
+                }
+            }
+        }
+        atualizarOrcamento();
     }
 
     @Override
@@ -239,6 +287,13 @@ public class ReservaActivity extends AppCompatActivity implements TiposEventoLis
                 });
 
                 grupo.addView(rb);
+
+                if (eventoEditar != null
+                        && eventoEditar.getIdsProdutos() != null
+                        && eventoEditar.getIdsProdutos().contains(p.getId())) {
+                    grupo.check(id);
+                    selecionadoPorGrupo.put(grupo, id);
+                }
             }
         }
     }
@@ -274,6 +329,10 @@ public class ReservaActivity extends AppCompatActivity implements TiposEventoLis
         return p.getPreco();
     }
 
+    private double arredondar(double valor) {
+        return BigDecimal.valueOf(valor).setScale(2, RoundingMode.HALF_UP).doubleValue();
+    }
+
     @SuppressLint("SetTextI18n")
     private void atualizarOrcamento() {
         int convidados = getNumeroConvidadosAtual();
@@ -284,11 +343,25 @@ public class ReservaActivity extends AppCompatActivity implements TiposEventoLis
             precoPorPessoa = tipo.getPrecoBasePessoa();
         }
 
-        double totalServicos = calcularCustoGrupo(binding.rgCatering, convidados)
+        double subtotalConvidados = arredondar(precoPorPessoa * convidados);
+        double totalServicos = arredondar(calcularCustoGrupo(binding.rgCatering, convidados)
                 + calcularCustoGrupo(binding.rgFotografia, convidados)
-                + calcularCustoGrupo(binding.rgAnimacao, convidados);
+                + calcularCustoGrupo(binding.rgAnimacao, convidados));
 
-        double total = precoBase + (precoPorPessoa * convidados) + totalServicos;
+        double total = 0.0;
+        if (precoBase > 0 || subtotalConvidados > 0 || totalServicos > 0) {
+            double baseSemPlataforma = arredondar(precoBase + subtotalConvidados + totalServicos + taxaFixaOrganizacao);
+            double taxaPlataforma = BigDecimal.valueOf(baseSemPlataforma)
+                    .multiply(BigDecimal.valueOf(taxaPlataformaPercentual))
+                    .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP)
+                    .doubleValue();
+            double valorLiquido = arredondar(baseSemPlataforma + taxaPlataforma);
+            double valorIva = BigDecimal.valueOf(valorLiquido)
+                    .multiply(new BigDecimal("0.23"))
+                    .setScale(2, RoundingMode.HALF_UP)
+                    .doubleValue();
+            total = arredondar(valorLiquido + valorIva);
+        }
 
         if (total > 0) {
             binding.tvOrcamento.setText(String.format(Locale.getDefault(), "Orçamento: %.2f €", total));
@@ -303,6 +376,19 @@ public class ReservaActivity extends AppCompatActivity implements TiposEventoLis
         int mes = calendario.get(Calendar.MONTH);
         int dia = calendario.get(Calendar.DAY_OF_MONTH);
 
+        String dataAtual = binding.etDiaEvento.getText().toString().trim();
+        if (!dataAtual.isEmpty()) {
+            String[] partes = dataAtual.split("/");
+            if (partes.length == 3) {
+                try {
+                    dia = Integer.parseInt(partes[0]);
+                    mes = Integer.parseInt(partes[1]) - 1;
+                    ano = Integer.parseInt(partes[2]);
+                } catch (NumberFormatException ignored) {
+                }
+            }
+        }
+
         DatePickerDialog datePicker = new DatePickerDialog(
                 this,
                 (view, year, month, dayOfMonth) -> {
@@ -314,6 +400,18 @@ public class ReservaActivity extends AppCompatActivity implements TiposEventoLis
         );
         datePicker.getDatePicker().setMinDate(System.currentTimeMillis() - 1000);
         datePicker.show();
+    }
+
+    private String formatarDataParaExibir(String dataApi) {
+        if (dataApi == null || dataApi.length() < 10) {
+            return "";
+        }
+        String apenasData = dataApi.substring(0, 10);
+        String[] p = apenasData.split("-");
+        if (p.length == 3) {
+            return p[2] + "/" + p[1] + "/" + p[0];
+        }
+        return apenasData;
     }
 
     private int getNumeroConvidadosAtual() {
@@ -365,7 +463,6 @@ public class ReservaActivity extends AppCompatActivity implements TiposEventoLis
         if (fotografia != null) idsProdutos.add(fotografia.getId());
         if (animacao != null) idsProdutos.add(animacao.getId());
 
-        // Converter dd/MM/yyyy -> yyyy-MM-dd
         String[] partes = diaEvento.split("/");
         String dataIso = (partes.length == 3)
                 ? partes[2] + "-" + partes[1] + "-" + partes[0]
@@ -374,33 +471,56 @@ public class ReservaActivity extends AppCompatActivity implements TiposEventoLis
         String dataInicio = dataIso + " 00:00:00";
         String dataFim = dataIso + " 23:59:59";
 
-        String titulo = tipoSelecionado.getNome() + " - " + (nomeLocal != null && !nomeLocal.isEmpty() ? nomeLocal : "EventLink");
-        String descricao = "Reserva feita através da aplicação Android";
+        String tituloPadrao = tipoSelecionado.getNome() + " - " + (nomeLocal != null && !nomeLocal.isEmpty() ? nomeLocal : "EventLink");
 
         SharedPreferences prefs = getSharedPreferences(LoginActivity.PREFS_NAME, MODE_PRIVATE);
         String token = prefs.getString(LoginActivity.KEY_TOKEN, "");
         int clienteId = prefs.getInt("USER_ID", -1);
 
         binding.btnReservar.setEnabled(false);
-        SingletonGestorEventLink.getInstance(this).adicionarReservaAPI(
-                this,
-                token,
-                clienteId,
-                localId,
-                tipoSelecionado.getId(),
-                titulo,
-                descricao,
-                convidados,
-                dataInicio,
-                dataFim,
-                idsProdutos
-        );
+
+        if (eventoEditar != null) {
+            String titulo = (eventoEditar.getTitulo() != null && !eventoEditar.getTitulo().trim().isEmpty())
+                    ? eventoEditar.getTitulo()
+                    : tituloPadrao;
+            String descricao = eventoEditar.getDescricao() != null ? eventoEditar.getDescricao() : "";
+
+            SingletonGestorEventLink.getInstance(this).editarReservaAPI(
+                    this,
+                    token,
+                    eventoEditar.getId(),
+                    localId,
+                    tipoSelecionado.getId(),
+                    titulo,
+                    descricao,
+                    convidados,
+                    dataInicio,
+                    dataFim,
+                    idsProdutos
+            );
+        } else {
+            String descricao = "Reserva feita através da aplicação Android";
+            SingletonGestorEventLink.getInstance(this).adicionarReservaAPI(
+                    this,
+                    token,
+                    clienteId,
+                    localId,
+                    tipoSelecionado.getId(),
+                    tituloPadrao,
+                    descricao,
+                    convidados,
+                    dataInicio,
+                    dataFim,
+                    idsProdutos
+            );
+        }
     }
 
     @Override
     public void onReservaSucesso(String mensagem) {
         binding.btnReservar.setEnabled(true);
         Toast.makeText(this, mensagem, Toast.LENGTH_LONG).show();
+        setResult(RESULT_OK);
         finish();
     }
 

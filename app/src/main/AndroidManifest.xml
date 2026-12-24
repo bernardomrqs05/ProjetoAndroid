@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
+
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.INTERNET" />
 
@@ -42,15 +43,23 @@
             android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".DetalhesLocalActivity"
-            android:theme="@style/Theme.EventLink.WithActionBar"
             android:exported="false"
             android:parentActivityName=".MenuMainActivity"
+            android:theme="@style/Theme.EventLink.WithActionBar"
             android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".ReservaActivity"
-            android:theme="@style/Theme.EventLink.WithActionBar"
             android:exported="false"
             android:parentActivityName=".DetalhesLocalActivity"
+            android:theme="@style/Theme.EventLink.WithActionBar"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".utils.DetalhesReservaActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".DetalhesReservaActivity"
+            android:exported="false"
             android:windowSoftInputMode="adjustResize" />
     </application>
 

@@ -21,9 +21,12 @@ import com.example.eventlink.databinding.ActivityMenuMainBinding;
 import com.example.eventlink.databinding.NavHeaderMainBinding;
 import com.example.eventlink.fragments.ListaLocaisFragment;
 import com.example.eventlink.fragments.ListaReservasFragment;
+import com.example.eventlink.fragments.FaqFragment;
 import com.example.eventlink.listeners.LogoutListener;
 import com.example.eventlink.models.SingletonGestorEventLink;
 import com.google.android.material.navigation.NavigationView;
+
+
 
 public class MenuMainActivity extends AppCompatActivity implements LogoutListener {
 
@@ -47,7 +50,7 @@ public class MenuMainActivity extends AppCompatActivity implements LogoutListene
         SingletonGestorEventLink.getInstance(this).setLogoutListener(this);
 
         carregarToolbar();
-        atualizarEmailCabecalho();
+        atualizarCabecalho();
         carregarFragmentoInicial();
 
         binding.btnTerminarSessao.setOnClickListener(v -> {
@@ -67,8 +70,8 @@ public class MenuMainActivity extends AppCompatActivity implements LogoutListene
                     binding.toolbar.setTitle(menuItem.getTitle());
                     carregarFragmento(new ListaReservasFragment());
                 } else if (id == R.id.navFaq) {
-                    enviaremail();
                     binding.toolbar.setTitle(menuItem.getTitle());
+                    carregarFragmento(new FaqFragment());
                 }
                 menuItem.setChecked(true);
                 binding.drawerLayout.closeDrawer(GravityCompat.START);
@@ -76,7 +79,6 @@ public class MenuMainActivity extends AppCompatActivity implements LogoutListene
             }
 
             private void enviaremail() {
-                // TODO intent implicito => ver android developers action_send
             }
         });
     }
@@ -111,16 +113,23 @@ public class MenuMainActivity extends AppCompatActivity implements LogoutListene
         }
     }
 
-    private void atualizarEmailCabecalho() {
+    private void atualizarCabecalho() {
+        SharedPreferences prefs = getSharedPreferences(LoginActivity.PREFS_NAME, MODE_PRIVATE);
         email = getIntent().getStringExtra("Email");
-        if (email == null) {
-            SharedPreferences prefs = getSharedPreferences(LoginActivity.PREFS_NAME, MODE_PRIVATE);
+        if (email == null || email.isEmpty()) {
             email = prefs.getString(LoginActivity.KEY_EMAIL, "");
         }
-        if (email != null && !email.isEmpty() && binding.navigationView.getHeaderCount() > 0) {
+        String nome = prefs.getString(LoginActivity.KEY_NOME, "");
+
+        if (binding.navigationView.getHeaderCount() > 0) {
             View headerView = binding.navigationView.getHeaderView(0);
             NavHeaderMainBinding headerBinding = NavHeaderMainBinding.bind(headerView);
-            headerBinding.tvEmail.setText(email);
+            if (email != null && !email.isEmpty()) {
+                headerBinding.tvEmail.setText(email);
+            }
+            if (nome != null && !nome.trim().isEmpty()) {
+                headerBinding.tvNomeUser.setText(nome);
+            }
         }
     }
 

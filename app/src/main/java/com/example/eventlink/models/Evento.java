@@ -14,6 +14,10 @@ public class Evento {
     private String dataFim;
     private String estado;
     private ArrayList<String> nomesProdutos;
+    private ArrayList<Integer> idsProdutos;
+    private double totalProdutos;
+    private double taxaFixaOrganizacao;
+    private double taxaPlataformaPercentual;
 
     public Evento(int id, int clienteId, int localId, int tipoEventoId, String titulo,
                   String descricao, int numEstimadoPessoas, String dataInicio,
@@ -29,6 +33,10 @@ public class Evento {
         this.dataFim = dataFim;
         this.estado = estado;
         this.nomesProdutos = new ArrayList<>();
+        this.idsProdutos = new ArrayList<>();
+        this.totalProdutos = 0.0;
+        this.taxaFixaOrganizacao = 100.0;
+        this.taxaPlataformaPercentual = 5.0;
     }
 
     public int getId() {
@@ -77,5 +85,37 @@ public class Evento {
 
     public void setNomesProdutos(ArrayList<String> nomesProdutos) {
         this.nomesProdutos = nomesProdutos;
+    }
+
+    public ArrayList<Integer> getIdsProdutos() {
+        return idsProdutos;
+    }
+
+    public void setIdsProdutos(ArrayList<Integer> idsProdutos) {
+        this.idsProdutos = idsProdutos;
+    }
+
+    public double getTotalProdutos() {
+        return totalProdutos;
+    }
+
+    public void setTotalProdutos(double totalProdutos) {
+        this.totalProdutos = totalProdutos;
+    }
+
+    public double getTaxaFixaOrganizacao() {
+        return taxaFixaOrganizacao;
+    }
+
+    public void setTaxaFixaOrganizacao(double taxaFixaOrganizacao) {
+        this.taxaFixaOrganizacao = taxaFixaOrganizacao;
+    }
+
+    public double getTaxaPlataformaPercentual() {
+        return taxaPlataformaPercentual;
+    }
+
+    public void setTaxaPlataformaPercentual(double taxaPlataformaPercentual) {
+        this.taxaPlataformaPercentual = taxaPlataformaPercentual;
     }
 }
